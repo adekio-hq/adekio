@@ -1,0 +1,92 @@
+# Adekio CMDB configuration.
+#
+# Priority: built-in defaults < this file < environment variables.
+# Every key has an environment variable: upper-case it, replace dots with underscores
+# and prefix with ADEKIO_ (database.url -> ADEKIO_DATABASE_URL).
+# Relative paths are resolved against the directory of this file.
+
+server:
+  # Listen address. ":8080" = every interface.
+  address: ":8080"
+  tls:
+    # HTTPS is enabled when both files are set (PEM format).
+    cert_file: ""
+    key_file: ""
+
+database:
+  # The scheme selects the database engine. Leave empty to start without database.
+  # Percent-encode special characters of the password (@ -> %40, : -> %3A, / -> %2F).
+  #   postgres://adekio:password@db-host:5432/adekio?sslmode=require
+  #   sqlserver://adekio:password@sql-host:1433?database=adekio
+  #   mariadb://adekio:password@mariadb-host:3306/adekio?tls=true
+  url: ""
+  max_open_conns: 20
+  max_idle_conns: 5
+  conn_max_lifetime: 30m
+  # How long to keep retrying at startup while the database is unreachable.
+  connect_timeout: 60s
+  # Apply schema migrations at startup. Set to false to run `adekio migrate` yourself
+  # (for instance right after a database backup) when upgrading.
+  auto_migrate: true
+
+# Runtime data: time series, search index, logs of the Windows service.
+data_dir: data
+
+log:
+  level: info    # debug | info | warn | error
+  format: text   # text | json
+  # Rotated log file. Empty = standard error (journald / docker logs).
+  file: ""
+
+security:
+  # Key encrypting the stored credentials (SNMP communities, passwords). Created at first
+  # start. BACK IT UP with the database: without it the credentials cannot be decrypted.
+  # Default: <data_dir>/secret.key
+  secret_key_file: ""
+  # Password of the "admin" account created at the first start, when no account exists yet.
+  # Empty: a random password is written to <data_dir>/initial-admin-password.txt and must be
+  # changed at the first sign-in (the file is then deleted). Set it for unattended installs
+  # only, through the environment (ADEKIO_SECURITY_INITIAL_ADMIN_PASSWORD).
+  initial_admin_password: ""
+  # A browser session unused for this long is closed; a session never lasts longer than
+  # session_max_age. Forgotten passwords: `adekio user reset-password <username>`.
+  session_idle: 8h
+  session_max_age: 168h
+  # How long the audit journal (every write through the API, every refused access) is kept.
+  audit_retention: 9600h
+
+monitoring:
+  # Run the polling engine (the CMDB and the API work either way).
+  enabled: true
+  # Concurrent polls (a free slot costs nothing; raise it for slow or distant devices: see
+  # Settings > Platform health, and `adekio bench`).
+  workers: 256
+  # How long raw samples are kept in the embedded time series database.
+  retention: 720h
+  # Summaries (min, average, max) drawing the long periods: per 5 minutes and per hour.
+  # A noisy series costs about 11 bytes per summary: 280 KB for 90 days of 5-minute summaries,
+  # 100 KB for 13 months of hourly ones.
+  retention_5m: 2160h
+  retention_1h: 9600h
+  # Default: <data_dir>/tsdb
+  metrics_dir: ""
+  # IP address of this host the SNMP trap and syslog listeners bind to (ports set in
+  # Events > Reception); empty: every interface.
+  events_address: ""
+
+# Remote collector only (`adekio collector`): the server ignores this section. Create the
+# collector in Settings > Collectors of the server to get its token.
+collector:
+  # Address of the Adekio server (https://). http:// is refused unless allow_http is true:
+  # the credentials of the items would then cross the network in clear.
+  server_url: ""
+  token: ""
+  # PEM certificates of an internal authority signing the server certificate.
+  ca_file: ""
+  tls_skip_verify: false
+  allow_http: false
+  # Concurrent polls (a free slot costs nothing; raise it for slow or distant devices: see
+  # Settings > Platform health, and `adekio bench`).
+  workers: 256
+  # Script sensors may run on this collector (the scripts sent by the server); false refuses them.
+  scripts: true

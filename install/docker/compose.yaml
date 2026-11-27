@@ -1,0 +1,39 @@
+# Adekio with PostgreSQL.
+#
+#   cp .env.example .env      # then set POSTGRES_PASSWORD and ADEKIO_VERSION
+#   docker compose up -d
+#   docker compose exec adekio /usr/local/bin/adekio user reset-password admin
+#   open http://<host>:8080
+name: adekio
+
+services:
+  adekio:
+    image: ghcr.io/adekio-hq/adekio:${ADEKIO_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${ADEKIO_PORT:-8080}:8080"
+    environment:
+      ADEKIO_DATABASE_URL: postgres://adekio:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/adekio?sslmode=disable
+    volumes:
+      - adekio-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: adekio
+      POSTGRES_USER: adekio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adekio -d adekio"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  adekio-data:
+  postgres-data:
