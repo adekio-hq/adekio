@@ -17,6 +17,10 @@
     .\install.ps1 -DatabaseUrl "sqlserver://adekio:secret@sql01:1433?database=adekio"
 
 .EXAMPLE
+    $env:ADEKIO_DATABASE_URL = Read-Host 'Database URL'; .\install.ps1
+    The secret stays out of the PowerShell history (also ADEKIO_COLLECTOR_TOKEN for -Token).
+
+.EXAMPLE
     .\install.ps1 -Collector -ServerUrl "https://cmdb.example.org" -Token "adkc_..."
 
 .EXAMPLE
@@ -44,6 +48,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+# Secrets may come from the environment rather than the command line (kept in the history).
+if (-not $DatabaseUrl -and $env:ADEKIO_DATABASE_URL) { $DatabaseUrl = $env:ADEKIO_DATABASE_URL }
+if (-not $Token -and $env:ADEKIO_COLLECTOR_TOKEN) { $Token = $env:ADEKIO_COLLECTOR_TOKEN }
 
 # The server and a collector may live on the same host: each has its own service, account and
 # folders.
@@ -168,6 +176,18 @@ Write-Host "Installed $ExePath"
 # 2. Data directory and configuration: created once and never overwritten, except the
 #    connection of a collector given again (new token).
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
+# Locked before anything is written to it (database password, collector token): owned by the
+# Administrators, even if a local user created it beforehand, and readable by SYSTEM and the
+# Administrators only; the service account is added once the service exists (step 5).
+& icacls.exe $DataDir /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls /setowner failed on $DataDir" }
+& icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls failed on $DataDir" }
+if (Get-ChildItem -LiteralPath $DataDir -Force) {
+    # Existing files and folders lose their own entries and take those of the data directory.
+    & icacls.exe (Join-Path $DataDir '*') /reset /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "icacls /reset failed in $DataDir" }
+}
 # Forward slashes: backslashes are escape characters in double-quoted YAML strings.
 $dataDirYaml = $DataDir -replace '\\', '/'
 if ($Collector -and $Token) {
@@ -240,7 +260,7 @@ Invoke-Sc -Arguments @('failureflag', $ServiceName, '1')
 
 # 5. Permissions: only SYSTEM, Administrators and the service account can access the data
 #    directory (it holds the configuration: database password, collector token).
-& icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "${ServiceAccount}:(OI)(CI)M" | Out-Null
+& icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "${ServiceAccount}:(OI)(CI)M" /Q | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw "icacls failed on $DataDir"
 }

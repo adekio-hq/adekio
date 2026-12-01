@@ -126,7 +126,7 @@ their original repositories (for example https://github.com/go-sql-driver/mysql)
 | commander | 2.20.3 | MIT |
 | cookie-es | 3.1.1 | MIT |
 | cross-env | 7.0.3 | MIT |
-| cross-spawn | 7.0.6 | MIT |
+| cross-spawn | 7.1.2 | MIT |
 | csstype | 3.2.3 | MIT |
 | d3-array | 3.2.4 | ISC |
 | d3-color | 3.1.0 | ISC |
@@ -163,9 +163,9 @@ their original repositories (for example https://github.com/go-sql-driver/mysql)
 | github.com/fatih/structs | v1.1.0 | MIT |
 | github.com/fsnotify/fsnotify | v1.10.1 | BSD |
 | github.com/go-asn1-ber/asn1-ber | v1.5.8 | MIT |
-| github.com/go-chi/chi/v5 | v5.3.2 | MIT |
+| github.com/go-chi/chi/v5 | v5.4.0 | MIT |
 | github.com/go-gormigrate/gormigrate/v2 | v2.1.7 | MIT |
-| github.com/go-jose/go-jose/v4 | v4.1.4 | Apache-2.0 |
+| github.com/go-jose/go-jose/v4 | v4.1.6 | Apache-2.0 |
 | github.com/go-ldap/ldap/v3 | v3.4.14 | MIT |
 | github.com/go-pdf/fpdf | v0.9.0 | MIT |
 | github.com/go-sql-driver/mysql | v1.10.1 | MPL-2.0 |
@@ -197,12 +197,12 @@ their original repositories (for example https://github.com/go-sql-driver/mysql)
 | glsl-noise | 0.0.0 | MIT |
 | go.etcd.io/bbolt | v1.5.0 | MIT |
 | go.yaml.in/yaml/v3 | v3.0.5 | Apache-2.0 |
-| golang.org/x/crypto | v0.54.0 | BSD |
-| golang.org/x/net | v0.57.0 | BSD |
+| golang.org/x/crypto | v0.59.0 | BSD |
+| golang.org/x/net | v0.62.0 | BSD |
 | golang.org/x/oauth2 | v0.37.0 | BSD |
-| golang.org/x/sync | v0.22.0 | BSD |
-| golang.org/x/sys | v0.48.0 | BSD |
-| golang.org/x/text | v0.41.0 | BSD |
+| golang.org/x/sync | v0.25.0 | BSD |
+| golang.org/x/sys | v0.50.0 | BSD |
+| golang.org/x/text | v0.44.0 | BSD |
 | gopkg.in/natefinch/lumberjack.v2 | v2.2.1 | MIT |
 | gorm.io/driver/mysql | v1.6.0 | MIT |
 | gorm.io/driver/postgres | v1.6.3 | MIT |
@@ -257,7 +257,7 @@ their original repositories (for example https://github.com/go-sql-driver/mysql)
 | react-remove-scroll-bar | 2.3.8 | MIT |
 | react-remove-scroll | 2.7.2 | MIT |
 | react-resizable | 3.2.0 | MIT |
-| react-router | 8.4.0 | MIT |
+| react-router | 8.5.3 | MIT |
 | react-style-singleton | 2.2.3 | MIT |
 | react-use-measure | 2.1.7 | MIT |
 | react | 19.3.0 | MIT |
@@ -4375,7 +4375,7 @@ SOFTWARE.
 
 ---
 
-## cross-spawn 7.0.6
+## cross-spawn 7.1.2
 
 ```text
 The MIT License (MIT)
@@ -6038,7 +6038,7 @@ SOFTWARE.
 
 ---
 
-## github.com/go-chi/chi/v5 v5.3.2
+## github.com/go-chi/chi/v5 v5.4.0
 
 ```text
 Copyright (c) 2015-present Peter Kieltyka (https://github.com/pkieltyka), Google Inc.
@@ -6080,7 +6080,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-## github.com/go-jose/go-jose/v4 v4.1.4
+## github.com/go-jose/go-jose/v4 v4.1.6
 
 ```text
 Apache License
@@ -7965,7 +7965,7 @@ limitations under the License.
 
 ---
 
-## golang.org/x/crypto v0.54.0
+## golang.org/x/crypto v0.59.0
 
 ```text
 Copyright 2009 The Go Authors.
@@ -7999,7 +7999,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-## golang.org/x/net v0.57.0
+## golang.org/x/net v0.62.0
 
 ```text
 Copyright 2009 The Go Authors.
@@ -8067,7 +8067,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-## golang.org/x/sync v0.22.0
+## golang.org/x/sync v0.25.0
 
 ```text
 Copyright 2009 The Go Authors.
@@ -8101,7 +8101,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-## golang.org/x/sys v0.48.0
+## golang.org/x/sys v0.50.0
 
 ```text
 Copyright 2009 The Go Authors.
@@ -8135,7 +8135,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-## golang.org/x/text v0.41.0
+## golang.org/x/text v0.44.0
 
 ```text
 Copyright 2009 The Go Authors.
@@ -10174,7 +10174,7 @@ SOFTWARE.
 
 ---
 
-## react-router 8.4.0
+## react-router 8.5.3
 
 ```text
 MIT License

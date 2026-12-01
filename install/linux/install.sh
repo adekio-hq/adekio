@@ -6,7 +6,8 @@
 #   sudo ./install.sh [--collector] --uninstall [--purge]
 #
 # Re-running the script upgrades the binary and keeps the existing configuration (a collector
-# gets its new server address and token when they are given).
+# gets its new server address and token when they are given). The database URL and the token may
+# come from ADEKIO_DATABASE_URL and ADEKIO_COLLECTOR_TOKEN instead (kept out of the shell history).
 set -euo pipefail
 
 readonly HEALTH_TIMEOUT_S=90
@@ -16,10 +17,10 @@ readonly SCRIPT_DIR
 
 binary=""
 port=8080
-database_url=""
+database_url="${ADEKIO_DATABASE_URL:-}"
 collector=false
 server_url=""
-token=""
+token="${ADEKIO_COLLECTOR_TOKEN:-}"
 ca_file=""
 allow_http=false
 uninstall=false

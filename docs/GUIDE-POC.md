@@ -104,7 +104,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.1.1_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.1.2_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -153,11 +153,18 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.1.1_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.1.2_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
+
+Pour garder le mot de passe hors de l'historique de PowerShell : `$env:ADEKIO_DATABASE_URL = Read-Host 'Adresse de la
+base'` puis `.\install.ps1` sans `-DatabaseUrl` (de même `ADEKIO_COLLECTOR_TOKEN` pour `-Token` ; sous Linux,
+`read -rs ADEKIO_DATABASE_URL; export ADEKIO_DATABASE_URL` puis `sudo -E ./install.sh`). Le dossier de données est
+verrouillé (propriétaire : Administrateurs ; accès : SYSTEM, Administrateurs, compte du service) avant que la
+configuration y soit écrite. Sans certificat (`server.tls`), mots de passe et cookie de session circulent en clair :
+activez HTTPS avant d'ouvrir le port au-delà du poste.
 
 Le script :
 
@@ -198,7 +205,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.1.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.1.2_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -219,7 +226,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.1.1
+ADEKIO_VERSION=1.1.2
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -394,7 +401,17 @@ NaN
   compte local `admin` comme secours. Okta : préréglage *Okta* (émetteur `https://<organisation>.okta.com/oauth2/default`,
   portée `groups`). Un groupe lié au groupe d'annuaire `*` prend **tous** les comptes de l'annuaire (profil par
   défaut, même sans groupe). Depuis la version qui apporte les groupes, les anciennes « correspondances » d'un annuaire
-  sont devenues des groupes (nommés d'après le groupe AD, ou d'après l'annuaire pour `*`).
+  sont devenues des groupes (nommés d'après le groupe AD, ou d'après l'annuaire pour `*`). Un nom simple (CN) ne vaut
+  que pour les groupes situés sous la **base des groupes** de l'annuaire quand elle est renseignée (renseignez-la : sinon
+  un groupe du même nom dans une autre OU donne les mêmes droits). Un lien vers **tout annuaire** n'accepte qu'un nom
+  distinctif LDAP complet (`CN=…,OU=…,DC=…`) ; un lien plus ancien qui ne l'est pas est signalé « ignoré » dans l'onglet
+  *Groupes* : choisissez l'annuaire. Un compte d'annuaire sans aucun droit reçoit « identifiant ou mot de passe
+  incorrect » (rien n'indique que son mot de passe est bon).
+- **Blocage après des échecs** : après plusieurs mots de passe faux, un compte est bloqué quelques minutes, sans que le
+  message le dise (même réponse qu'un mot de passe faux) ; l'adresse de sa dernière connexion réussie n'est pas bloquée,
+  pour qu'un tiers ne puisse pas empêcher son titulaire d'entrer. Les jetons d'API se créent depuis une session ouverte
+  (pas avec un autre jeton) ; une réinitialisation du mot de passe ou de la double authentification par un administrateur
+  révoque les jetons du compte.
 - **Double authentification** : chacun l'active dans *Mon compte* (QR code à scanner avec Microsoft Authenticator,
   Google Authenticator, FreeOTP…, puis un premier code ; 10 codes de secours à garder). Sur l'onglet *Rôles*, l'interrupteur
   **Double authentification obligatoire** l'impose aux comptes locaux du rôle (Administrateur compris) : ils la configurent
@@ -420,7 +437,10 @@ Une filiale qui a son propre service informatique administre sa supervision sans
 3. Ses administrateurs créent alors, dans leur entité : profils et identifiants (**Paramètres > Supervision**, champ
    *Entité propriétaire*), tâches de découverte, collecteurs, jetons d'agent, canaux et règles de notification,
    identifiants par défaut. Ils utilisent aussi ce que la racine partage (profils livrés, identifiants communs). Un
-   identifiant d'une filiale ne peut servir à aucune autre : son secret ne sort pas de son entité.
+   identifiant d'une filiale ne peut servir à aucune autre : son secret ne sort pas de son entité. Un identifiant partagé
+   par une entité au-dessus ne sert qu'à l'**adresse propre** des éléments (leur IP ou leur FQDN) : pour une autre adresse
+   saisie (capteur, « Tester maintenant », lecture SNMP) ou dans une tâche de découverte, il faut lire les identifiants
+   de l'entité qui le possède, sinon utiliser un identifiant de la filiale.
 4. Restent aux administrateurs de **toute** la plateforme (droit sur la racine avec ses sous-entités) : scripts, MIB,
    règles automatiques, réception des traps / syslog et leurs règles, serveur de messagerie, historique des envois,
    rapports planifiés.
@@ -474,7 +494,8 @@ sw-core-01;Commutateur;Siège;Datacenter Paris;Cisco;C9300-48P;FOC2211X0AB;10.0.
 
 Entité et lieu : leur nom, ou leur chemin complet depuis la racine (`Organisation / Groupe Exemple / Siège`) quand
 deux portent le même nom. Réimporter le même fichier ne crée rien. **Inventaire > Exporter**
-donne le même format : exporter, compléter dans Excel, réimporter.
+donne le même format : exporter, compléter dans Excel, réimporter. Un texte qui commence par `=`, `+`, `-` ou `@` est
+précédé d'une apostrophe dans les exports (Excel ne l'exécute pas comme une formule) ; l'import la retire.
 
 ### 5.3 Découverte SNMP du réseau
 
@@ -522,7 +543,11 @@ affiché une fois, avec la configuration à copier :
   (`insecure_skip_verify = true` avec un certificat auto-signé).
 
 L'onglet **Agents** liste les agents vus, leur dernier contact et l'élément associé ; la fiche de l'élément montre ses
-logiciels (onglet *Logiciels*).
+logiciels (onglet *Logiciels*). Un jeton ne touche qu'aux éléments de son entité et de ses sous-entités : un inventaire
+dont le numéro de série ou l'adresse MAC appartient à un élément d'une autre entité crée un élément à part (conflit noté),
+et un agent déjà enregistré par une autre entité est refusé (supprimez-le de l'onglet Agents pour le rattacher ailleurs).
+Deux filiales peuvent avoir un hôte Telegraf du même nom : chacune a son agent. Les tâches de découverte suivent la même
+règle.
 
 ### 5.6 Adresses IP et éléments disparus
 
@@ -655,8 +680,10 @@ pulsent (plus vite s'ils sont critiques).
 Menu **Événements** > onglet **Réception** : cocher *Recevoir les traps* (port UDP 162, communautés acceptées) et/ou
 *Recevoir le syslog* (port UDP 514), puis diriger les équipements vers l'adresse du serveur. Sous Linux, le service
 installé a le droit d'utiliser ces ports ; sous Windows, ouvrir les ports UDP dans le pare-feu. *Les collecteurs
-reçoivent aussi* : chaque collecteur distant écoute les mêmes ports et transmet les événements de son réseau. L'onglet
-indique l'état d'écoute (un port tenu par un autre programme y est signalé) et les compteurs.
+reçoivent aussi* : chaque collecteur distant écoute les mêmes ports et transmet les événements de son réseau ; ils ne sont
+rattachés qu'aux éléments de l'entité du collecteur (et de ses sous-entités). Un trap SNMPv1 est rattaché à l'adresse qui
+l'envoie (le champ *agent-addr*, choisi par l'émetteur, est ignoré). L'onglet indique l'état d'écoute (un port tenu par un
+autre programme y est signalé) et les compteurs.
 
 L'onglet **Journal** liste les événements des éléments visibles (filtres : type, gravité, texte ; une source sans
 élément connu n'est visible que des administrateurs). L'onglet **Règles** les transforme : la première règle qui
@@ -683,7 +710,9 @@ Démonstration rapide depuis un poste Linux : `logger -n <serveur> -P 514 -d "In
 
 Menu **Maintenance** > *Planifier une maintenance* : un lieu, une entité ou des éléments, une fois ou chaque jour /
 semaine à heure fixe. Pendant la fenêtre, les éléments restent mesurés mais n'ouvrent ni alerte ni notification. Depuis
-l'onglet Supervision d'un élément, une maintenance rapide de 1 à 24 h.
+l'onglet Supervision d'un élément, une maintenance rapide de 1 à 24 h. Une maintenance d'une filiale sur un site partagé
+ne concerne que les éléments de la filiale (et de ses sous-entités) ; « avec les sous-entités » demande le droit de
+maintenance sur chacune d'elles.
 
 ### 6.6 Notifications (e-mail, Slack, Mattermost…)
 
@@ -785,7 +814,8 @@ pour le responsable du NOC) : *Nouvel écran* > nom, **entité** (l'écran ne mo
 - **lien public** (`/k/<clé>`, facultatif) : sans compte. À **limiter aux réseaux des écrans** (champ *Réseaux
   autorisés*, par exemple le VLAN des téléviseurs) et éventuellement à une date d'expiration ; *Nouveau lien* coupe
   aussitôt l'ancien. La fenêtre indique le dernier affichage (heure, adresse). Derrière un proxy inverse, l'adresse vue
-  est celle du proxy : restreignez alors les réseaux sur le proxy.
+  est celle du proxy : restreignez alors les réseaux sur le proxy. Le lien public montre toute l'entité de l'écran :
+  l'activer demande de lire cette entité sans limite de lieu.
 
 Sur un **Raspberry Pi** (Raspberry Pi OS avec bureau) relié au téléviseur, lancer Chromium en kiosque au démarrage :
 
@@ -863,7 +893,9 @@ modification** :
 3. Sur la fiche d'un élément : **Supervision**, profil du script, identifiant **facultatif**. Il est donné au script
    dans ses variables d'environnement, sous les noms de PRTG (`prtg_windowsuser`…) et d'Adekio (`ADEKIO_USER`,
    `ADEKIO_PASSWORD`), plutôt que sur la ligne de commande. **Tester maintenant** lance le script une fois et montre l'état,
-   le message et chaque canal, sans rien enregistrer.
+   le message et chaque canal, sans rien enregistrer. Un fichier `.bat` ou `.cmd` refuse les arguments contenant un
+   caractère interprété par `cmd.exe` (`& | < > ^ % ! " ( )`), y compris après remplacement de `%device` ou `{name}` :
+   lisez ces valeurs dans les variables d'environnement.
 
 Le script tourne sur le serveur, ou sur le collecteur qui sonde l'élément : celui-ci le télécharge une fois et le vérifie
 par son empreinte SHA-256. `collector.scripts: false` interdit les scripts sur un collecteur. Les scripts s'exécutent avec
@@ -916,7 +948,8 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
   propres au capteur (port, délai, texte attendu, vérification du certificat, services et processus surveillés…). Un
   champ vide garde la valeur du profil. Ce qui s'exécute (script, requête SQL, en-têtes et corps d'une requête REST,
   texte envoyé) reste dans le profil, réservé aux administrateurs de la supervision. « Tester maintenant » sonde avec
-  ces réglages et ces seuils sans rien enregistrer.
+  ces réglages et ces seuils sans rien enregistrer ; tester un profil pas encore enregistré demande le droit
+  d'administration de la supervision sur l'entité de l'élément.
 
 ### 6.13 Capteurs applicatifs : API REST, DNS, NTP, LDAP, SQL
 
