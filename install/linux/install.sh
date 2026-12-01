@@ -71,13 +71,17 @@ readonly CONF_DIR=/etc/$SERVICE
 readonly CONF_FILE=$CONF_DIR/config.yaml
 readonly DATA_DIR=/var/lib/$SERVICE
 readonly UNIT_FILE=/etc/systemd/system/$SERVICE.service
+# Updater: installs a version requested from the console (Settings > Update), as root.
+readonly UPDATE_UNIT=/etc/systemd/system/$SERVICE-update.service
+readonly UPDATE_PATH=/etc/systemd/system/$SERVICE-update.path
 
 [[ $EUID -eq 0 ]] || die "must run as root (sudo)"
 command -v systemctl >/dev/null || die "systemd is required"
 
 if $uninstall; then
+  systemctl disable --now "$SERVICE-update.path" 2>/dev/null || true
   systemctl disable --now "$SERVICE" 2>/dev/null || true
-  rm -f "$UNIT_FILE"
+  rm -f "$UNIT_FILE" "$UPDATE_UNIT" "$UPDATE_PATH"
   systemctl daemon-reload
   rm -rf "$INSTALL_DIR"
   if $purge; then
@@ -182,10 +186,41 @@ else
     die "configuration check failed: fix $CONF_FILE and re-run"
 fi
 
-# 5. systemd unit.
+# 5. systemd units: the service, and its updater. The updater runs as root apart from the service
+#    (which cannot write its own program): when the service asks for a version from the console,
+#    it checks the signed release, replaces the program, restarts the service and puts the
+#    previous program back if the new one does not start.
 install -m 0644 "$SCRIPT_DIR/$UNIT_TEMPLATE" "$UNIT_FILE"
+start_wait=15m
+$collector && start_wait=5m
+"$BIN_DIR/adekio" update setup --service "$SERVICE" --data-dir "$DATA_DIR" --wait "$start_wait" >/dev/null
+cat >"$UPDATE_UNIT" <<EOF
+[Unit]
+Description=$LABEL update (installs a version requested from the console)
+
+[Service]
+Type=oneshot
+ExecStart=$BIN_DIR/adekio update apply
+TimeoutStartSec=40min
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+EOF
+cat >"$UPDATE_PATH" <<EOF
+[Unit]
+Description=$LABEL update request
+
+[Path]
+PathExists=$DATA_DIR/update/request.json
+Unit=$SERVICE-update.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+chmod 0644 "$UPDATE_UNIT" "$UPDATE_PATH"
 systemctl daemon-reload
 systemctl enable "$SERVICE" >/dev/null
+systemctl enable --now "$SERVICE-update.path" >/dev/null
 started=$(date '+%Y-%m-%d %H:%M:%S')
 systemctl restart "$SERVICE"
 

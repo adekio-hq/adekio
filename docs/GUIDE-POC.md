@@ -104,7 +104,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.1.2_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.2.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -153,7 +153,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.1.2_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.2.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -205,7 +205,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.1.2_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.2.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -226,7 +226,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.1.2
+ADEKIO_VERSION=1.2.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -1161,6 +1161,30 @@ Sauvegardez, puis relancez le script d'installation de la **nouvelle** archive (
 base : la configuration existante est gardée) ; le schéma de la base est migré au démarrage. Docker : changez
 `ADEKIO_VERSION` dans `.env`, puis `docker compose pull && docker compose up -d`. Collecteurs : même version que le
 serveur, même commande avec `-Collector` / `--collector`.
+
+**Depuis la console (à partir de la version 1.2)** : **Paramètres > Mise à jour** (administrateurs de la plateforme).
+*Vérifier les mises à jour* interroge le dépôt public des versions (accès HTTPS sortant vers `api.github.com` et
+`github.com`, proxy `HTTPS_PROXY` pris en compte) et affiche les notes de la nouvelle version ; *Installer la version …*
+la télécharge, vérifie sa signature (clé intégrée au programme) et son empreinte, puis la confie au **service de mise à
+jour** : un petit service du système (*AdekioUpdate* sous Windows, `adekio-update.path` sous Linux) installé par le
+script, qui revérifie la version, arrête Adekio, remplace le programme, le redémarre (le schéma de la base est mis à
+jour à ce moment) et remet l'ancien programme si le nouveau n'a pas démarré dans les 15 minutes. Un écran suit les
+étapes et la page se recharge sur la nouvelle version. Les collecteurs se mettent ensuite à jour seuls : chacun
+télécharge la version du serveur **depuis le serveur**, vérifie sa signature et redémarre (5 minutes pour démarrer,
+sinon retour à l'ancienne). Le service Adekio ne peut toujours pas modifier son propre programme : seul le service de
+mise à jour le peut, et il n'installe qu'une version signée **plus récente** que celle en place.
+
+- **Première fois** : le service de mise à jour est installé par le script d'installation ; un serveur ou un collecteur
+  installé avec une version antérieure se met à jour une fois avec le script de la nouvelle version, ensuite depuis la
+  console.
+- **Serveur sans accès Internet** : téléchargez sur un autre poste, depuis la page de la version, l'archive du serveur
+  (et celles des collecteurs : Windows, Linux amd64 / arm64), `checksums.txt` et `checksums.txt.sig`, puis déposez-les
+  dans *Serveur sans accès Internet* : la signature est vérifiée au dépôt et la version devient installable ; les
+  collecteurs reçoivent leur archive du serveur.
+- **Docker** : l'image se met à jour avec `docker compose pull` (la page l'indique).
+- **Suivi** : `C:\Program Files\Adekio\update\update.log` (Windows) ou `journalctl -u adekio-update` (Linux) ; le programme
+  précédent reste à côté du nouveau (`adekio.exe.previous`, `adekio.previous`) ; une version qui n'a pas démarré reste
+  en `.failed`. Si la nouvelle version a déjà mis à jour la base avant d'échouer, restaurez la sauvegarde.
 
 **Avant de passer à une version avec les filiales (étape 39)** : la permission *Administrer la supervision* ne
 s'appliquait qu'avec un droit sur la racine, avec ses sous-entités ; elle agit désormais sur l'entité où elle est donnée

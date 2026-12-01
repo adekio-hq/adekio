@@ -69,6 +69,9 @@ if ($Collector) {
 if (-not $InstallDir) { $InstallDir = Join-Path $env:ProgramFiles $Folder }
 if (-not $DataDir) { $DataDir = Join-Path $env:ProgramData $Folder }
 $ServiceAccount = "NT SERVICE\$ServiceName"
+# Updater: a service of the system account that installs a version requested from the console
+# (Settings > Update) and looks after this service only; it runs the same program.
+$UpdaterName = "${ServiceName}Update"
 $FirewallRule = 'Adekio CMDB (HTTP)'
 $HealthTimeoutSeconds = 90
 $ExePath = Join-Path $InstallDir 'adekio.exe'
@@ -80,11 +83,14 @@ function Get-AdekioService {
 }
 
 function Stop-AdekioService {
-    $service = Get-AdekioService
-    if ($service -and $service.Status -ne 'Stopped') {
-        Write-Host "Stopping service $ServiceName..."
-        Stop-Service -Name $ServiceName -Force
-        $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    # The updater first: it runs the program that is about to be replaced.
+    foreach ($name in @($UpdaterName, $ServiceName)) {
+        $service = Get-Service -Name $name -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -ne 'Stopped') {
+            Write-Host "Stopping service $name..."
+            Stop-Service -Name $name -Force
+            $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+        }
     }
 }
 
@@ -123,6 +129,10 @@ function Write-Config {
 # ---- Uninstall -----------------------------------------------------------------
 if ($Uninstall) {
     Stop-AdekioService
+    if (Get-Service -Name $UpdaterName -ErrorAction SilentlyContinue) {
+        Invoke-Sc -Arguments @('delete', $UpdaterName)
+        Write-Host "Service $UpdaterName removed."
+    }
     if (Get-AdekioService) {
         Invoke-Sc -Arguments @('delete', $ServiceName)
         Write-Host "Service $ServiceName removed."
@@ -258,6 +268,29 @@ Invoke-Sc -Arguments @('failure', $ServiceName, 'reset=', '86400', 'actions=', '
 # Also apply the recovery actions when the service stops with an error code (not only on crash).
 Invoke-Sc -Arguments @('failureflag', $ServiceName, '1')
 
+# 4b. Updater. It checks the signed release, replaces the program, restarts the service and puts
+#     the previous program back if the new one does not start; it restarts itself on the new
+#     program (exit code 1, then the recovery actions).
+$startWait = if ($Collector) { '5m' } else { '15m' }
+if ((Invoke-Adekio -Arguments @('update', 'setup', '--service', $ServiceName, '--data-dir', $DataDir, '--wait', $startWait) -Quiet) -ne 0) {
+    throw 'Setting up the updater failed.'
+}
+$updaterBin = "`"$ExePath`" update agent"
+if (-not (Get-Service -Name $UpdaterName -ErrorAction SilentlyContinue)) {
+    New-Service -Name $UpdaterName -BinaryPathName $updaterBin -DisplayName "$DisplayName update" `
+        -Description "Installs a version of $DisplayName requested from the console (Settings > Update)" -StartupType Automatic | Out-Null
+    Write-Host "Service $UpdaterName created."
+} else {
+    $result = Get-CimInstance -ClassName Win32_Service -Filter "Name='$UpdaterName'" |
+        Invoke-CimMethod -MethodName Change -Arguments @{ PathName = $updaterBin }
+    if ($result.ReturnValue -ne 0) {
+        throw "Updating the updater binary path failed (Win32_Service.Change code $($result.ReturnValue))."
+    }
+}
+Invoke-Sc -Arguments @('config', $UpdaterName, 'obj=', 'LocalSystem', 'start=', 'auto')
+Invoke-Sc -Arguments @('failure', $UpdaterName, 'reset=', '86400', 'actions=', 'restart/5000/restart/5000/restart/60000')
+Invoke-Sc -Arguments @('failureflag', $UpdaterName, '1')
+
 # 5. Permissions: only SYSTEM, Administrators and the service account can access the data
 #    directory (it holds the configuration: database password, collector token).
 & icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "${ServiceAccount}:(OI)(CI)M" /Q | Out-Null
@@ -278,6 +311,7 @@ if (-not $Collector -and -not $NoFirewall) {
 $logStart = 0
 if (Test-Path $LogPath) { $logStart = @(Get-Content $LogPath).Count }
 Start-Service -Name $ServiceName
+Start-Service -Name $UpdaterName
 $deadline = (Get-Date).AddSeconds($HealthTimeoutSeconds)
 do {
     Start-Sleep -Seconds 2
