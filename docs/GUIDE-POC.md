@@ -51,9 +51,8 @@ retard**, retard au départ de 50 ms en médiane (200 ms au 95e centile), **un c
 750 000 séries, 12 500 échantillons par seconde, **1,1 Go par jour** sur disque pour les mesures brutes (32 Go pour
 les 30 jours gardés par défaut). Les résumés 5 min (90 jours) et 1 h (400 jours) s'y ajoutent : la colonne
 « Disque » les **estime** (ils ne se mesurent qu'au-delà de 2 h 10 de banc). Une **base de données** de quelques Go
-suffit (inventaire, états, historique, alertes : jamais les mesures). Comparaison avec PRTG : un capteur SNMP
-d'Adekio lit **toutes les interfaces** d'un équipement, là où PRTG compte un capteur par interface ; 20 000 capteurs
-PRTG font donc nettement moins de capteurs Adekio.
+suffit (inventaire, états, historique, alertes : jamais les mesures). Un capteur SNMP d'Adekio lit **toutes les
+interfaces** d'un équipement (pas un capteur par interface).
 
 Au-delà, ou pour des sites distants : des **collecteurs** (§ 6.9) sondent leur réseau et n'envoient que les résultats.
 Mesurez la machine cible avec `adekio bench` avant la mise en production. La base peut être sur la même VM pour un PoC. Pour le navigateur, un poste récent (Edge, Chrome, Firefox) :
@@ -473,8 +472,8 @@ ses sous-entités). Un administrateur de la licence y fixe un **quota** : au-del
 refusée dans cette entité. Un compte de filiale ne voit que ses propres
 chiffres.
 
-**Remplacer plusieurs serveurs PRTG** : un seul serveur Adekio central, une entité par filiale et un **collecteur**
-(§ 6.9) par site ou réseau isolé remplacent les sondes et les serveurs PRTG ; la vue consolidée est celle du serveur
+**Plusieurs sites ou filiales** : un seul serveur Adekio central, une entité par filiale et un **collecteur**
+(§ 6.9) par site ou réseau isolé suffisent ; la vue consolidée est celle du serveur
 central (carte, globe, alertes, écrans), filtrée pour chaque filiale par ses droits.
 
 ---
@@ -898,7 +897,7 @@ reviennent à son retour. Les autres éléments ne changent pas de collecteur.
 S'il se tait plus de 2 minutes, il passe « Hors ligne », ses éléments en « Inconnu », et la règle « collecteur » prévient
 l'astreinte.
 
-### 6.10 Scripts : reprendre les capteurs personnalisés de PRTG
+### 6.10 Scripts : capteurs personnalisés
 
 Les capteurs **EXE/Script** et **EXE/Script Advanced** de PRTG, et les **plugins Nagios**, tournent **sans
 modification** :
@@ -909,7 +908,7 @@ modification** :
    `<prtg>` (EXE/Script Advanced : canaux, unités, limites, `<error>`, `<text>`, mode différence), code de sortie et
    *perfdata* de Nagios, ou le JSON d'Adekio (`{"status", "message", "metrics": [{"name", "value", "unit", "warn",
    "crit"}]}`) pour les nouveaux scripts.
-2. **Profils > Nouveau profil**, protocole **Script** : le script, ses **arguments** (mêmes paramètres que PRTG :
+2. **Profils > Nouveau profil**, protocole **Script** : le script, ses **arguments** (paramètres des scripts PRTG :
    `%host`, `%device`, `%windowsuser`, `%windowspassword`, `%linuxuser`… ; ou `{host}`, `{user}`, `{password}`), le délai
    (60 s par défaut, 15 min au plus). Les canaux deviennent des séries `script.<canal>` avec leurs limites ; un seuil posé
    dans le profil remplace celui du script.
@@ -942,7 +941,7 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
   de la MIB » remplit l'énumération (ifOperStatus : up, down…) et propose un état pour chacune, à relire.
 - Profil SNMP avec les interfaces : **seuils d'utilisation** (% de la vitesse, dans le sens le plus chargé) et
   **d'erreurs par seconde** sur chaque port actif et connecté ; le message nomme le port (« Gi0/2: 95.0 % in »).
-- **Tableaux SNMP** (une série par ligne, comme les capteurs « SNMP Custom Table » de PRTG) : cochez *Colonne d'un
+- **Tableaux SNMP** (une série par ligne) : cochez *Colonne d'un
   tableau SNMP* sur une vérification, mettez l'OID de la **colonne** (sans numéro de ligne, par exemple
   `1.3.6.1.2.1.25.2.3.1.6` hrStorageUsed) et, facultatif, l'OID de la colonne qui **nomme** les lignes
   (`1.3.6.1.2.1.25.2.3.1.3` hrStorageDescr). Chaque ligne devient une série (`disk.used{row=/var}`…) avec les
@@ -970,7 +969,7 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
   d'une mesure à plusieurs séries (le volume `D:` d'un serveur, la ligne `/var` d'un tableau SNMP) et lui donne ses
   propres seuils, ou la désactive : le volume de sauvegarde toujours plein n'alerte plus, les autres gardent le seuil
   de la mesure.
-- **Réglages d'un capteur** (comme dans PRTG) : fiche > Supervision > choisir le capteur > onglet *Paramètres* (capteur
+- **Réglages d'un capteur** : fiche > Supervision > choisir le capteur > onglet *Paramètres* (capteur
   principal) ou *Modifier* (autres capteurs). Le tableau **Seuils de cet élément** donne, par canal, un **nom affiché**,
   les seuils d'avertissement et d'erreur, et des **limites dans l'autre sens** : un plancher pour des seuils hauts (alerte
   si un débit tombe sous 1 Mbit/s alors que le profil n'alerte qu'au-dessus de 900), un plafond pour des seuils bas.
@@ -1019,7 +1018,7 @@ Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
   calculée depuis le temps de réponse, la gigue et la perte (modèle E simplifié). Sondé par le **collecteur d'un
   magasin** vers l'IPBX ou l'opérateur, ce capteur montre la qualité du lien de ce site.
 
-- **Heartbeat (push)** (profil livré, comme « HTTP Push » de PRTG ou Healthchecks) : c'est la tâche surveillée qui
+- **Heartbeat (push)** (profil livré) : c'est la tâche surveillée qui
   appelle Adekio. Ajoutez le capteur, réglez « Appel attendu toutes les (s) » (3600 : chaque heure ; 86400 : chaque
   jour), puis **Générer l'URL** (`https://<adekio>/api/v1/push/adkp_…`, montrée une seule fois, remplaçable) et copiez-la
   à la fin de la sauvegarde, du script planifié ou du traitement de nuit :
@@ -1112,7 +1111,7 @@ plus importants en tête). Les pastilles comptent les capteurs par état ; un cl
   seuils d'une mesure, le collecteur, mettre en pause jusqu'à une date ou reprendre ; chaque capteur est contrôlé comme
   s'il était modifié seul et ceux qui ne s'y prêtent pas sont listés.
 
-**Capteur calculé** (l'équivalent du Sensor Factory de PRTG) : **Paramètres > Supervision > Profils** > *Nouveau
+**Capteur calculé** : **Paramètres > Supervision > Profils** > *Nouveau
 profil*, protocole *Capteur calculé (formule)*, une mesure `calc.<nom>` par formule, avec ses seuils. Exemples :
 `avg("icmp.rtt_ms", "site:Lyon class:switch")` (temps de réponse moyen des switchs de Lyon),
 `count("status:critical tag:caisse site:Magasin-42")` (caisses en panne, seuil critique à 2),
@@ -1174,7 +1173,7 @@ site. Cisco IOS sans Q-BRIDGE ne donne que le VLAN 1 (table par VLAN non lue).
 
 ### 6.20 Modèles d'équipements : détection automatique des capteurs
 
-Comme la découverte automatique de PRTG : un **modèle d'équipement** reconnaît des équipements (préfixe de sysObjectID,
+Un **modèle d'équipement** reconnaît des équipements (préfixe de sysObjectID,
 texte du sysDescr, classe, fabricant, modèle) et propose des capteurs. **L'équipement est interrogé avant** (par le
 serveur ou par le collecteur de son site) : seuls les capteurs dont les OID répondent sont créés, un capteur déjà
 présent n'est pas dupliqué, et le quota de l'entité s'applique.
