@@ -24,9 +24,13 @@ Sommaire :
 
 | Forme | Pour qui | Base de données conseillée |
 |---|---|---|
-| **Windows Server** (service Windows) | Clients « Microsoft » (hôpitaux, collectivités) | PostgreSQL 17 (le plus simple) ou SQL Server 2022 (Express suffit pour un PoC) |
-| **Linux** (service systemd ; testé sur Ubuntu, prévu pour Debian 12 et RHEL/Rocky 9) | Équipes infrastructure Linux | PostgreSQL 17 |
+| **Windows Server** 2019, 2022, 2025 (service Windows) | Clients « Microsoft » (hôpitaux, collectivités) | PostgreSQL 17 (le plus simple) ou SQL Server 2022 (Express suffit pour un PoC) |
+| **Linux** (service systemd 242+ : Ubuntu 22.04 / 24.04 LTS, Debian 12 / 13, RHEL / Rocky / Alma 9 / 10) | Équipes infrastructure Linux | PostgreSQL 17 |
 | **Docker** (Linux + Docker Engine) | Maquette rapide, laboratoire | PostgreSQL 17 (conteneur fourni) |
+
+Programmes 64 bits : x86-64 pour Windows et Linux, ARM64 pour Linux. Windows 10 / 11 conviennent pour un essai ou
+un collecteur, pas pour le serveur de production. Les versions plus anciennes (Windows Server 2016, Ubuntu 20.04,
+Debian 11, RHEL 8) et les systèmes 32 bits ne sont pas pris en charge.
 
 Adekio est **un seul programme** (`adekio`, `adekio.exe`) qui contient l'API et l'interface web, plus une base
 PostgreSQL, SQL Server ou MariaDB 11.8. Les mesures de supervision ne vont pas dans la base : elles sont stockées dans
@@ -58,19 +62,38 @@ VM par exemple), l'interface passe d'elle-même en **mode éco** et affiche la c
 
 ### 1.3 Ouvrir le réseau
 
+Seuls les deux premiers flux sont obligatoires ; ouvrez les autres selon les fonctions utilisées (ports par défaut,
+tous modifiables). Sur un site sondé par un collecteur, les flux « Adekio → … » partent du collecteur, qui n'a besoin que
+d'un flux sortant vers le serveur (TCP 8080).
+
 | Flux | Sens | Port |
 |---|---|---|
-| Navigateurs, API, agents, collecteurs → Adekio | entrant | TCP 8080 (ou celui choisi) |
+| Navigateurs, API, agents (GLPI Agent, Telegraf), collecteurs, appels des capteurs heartbeat → Adekio | entrant | TCP 8080 (ou celui choisi) |
+| Adekio → base de données (si elle est sur une autre machine) | sortant | 5432 (PostgreSQL), 1433 (SQL Server), 3306 (MariaDB) |
+| Adekio → annuaire LDAP / Active Directory (facultatif) | sortant | TCP 389 (STARTTLS) ou 636 (LDAPS) ; 3268 / 3269 (catalogue global) |
+| Adekio et navigateurs → fournisseur OIDC : Entra ID, Keycloak, Okta (facultatif) | sortant | TCP 443 |
+| Adekio → serveur de messagerie | sortant | TCP 25, 587 (STARTTLS) ou 465 (SMTPS) |
+| Adekio → webhooks : Teams, Slack, Jira Service Management (facultatif) | sortant | TCP 443 |
 | Adekio → équipements (découverte, supervision SNMP) | sortant | UDP 161 |
 | Adekio → équipements (ping) | sortant | ICMP |
-| Adekio → vCenter, Proxmox, AWS, Azure | sortant | TCP 443 (8006 pour Proxmox) |
-| Adekio → serveur de messagerie | sortant | TCP 25, 465 ou 587 |
-| Adekio → base de données (si elle est sur une autre machine) | sortant | 5432 (PostgreSQL), 1433 (SQL Server) |
+| Adekio → serveurs Linux, équipements réseau (SSH : sans agent, scripts, configurations) | sortant | TCP 22 |
+| Adekio → serveurs Windows, Hyper-V (WinRM) | sortant | TCP 5985 (5986 en HTTPS) |
+| Adekio → contrôleurs de domaine (WinRM en Kerberos, facultatif) | sortant | TCP 88 |
+| Adekio → serveurs RADIUS (capteur RADIUS, facultatif) | sortant | UDP 1812 |
+| Adekio → serveurs DHCP (capteur DHCP, facultatif), réponse reçue sur le port client | sortant, puis entrant | UDP 67, puis UDP 68 |
+| Adekio → vCenter, AWS, Azure, contrôleurs Redfish | sortant | TCP 443 (8006 pour Proxmox, 9419 pour Veeam) |
+| Équipements → Adekio : traps, syslog, NetFlow / IPFIX, sFlow (facultatif) | entrant | UDP 162, 514, 2055, 6343 |
+| Adekio → `api.github.com`, `github.com` : mise à jour depuis la console (facultatif) | sortant | TCP 443 |
 | Adekio → recherche d'adresse : `data.geopf.fr` (IGN), `photon.komoot.io` (facultatif) | sortant | TCP 443 (proxy : `HTTPS_PROXY`) |
 | Navigateurs → carte 2D détaillée : `tiles.openfreemap.org` (facultatif) | sortant | TCP 443 |
 | Navigateurs → images satellite du globe de près : `gibs.earthdata.nasa.gov` (facultatif) | sortant | TCP 443 |
 
-Côté équipements réseau, autorisez l'adresse du serveur Adekio dans leur liste d'accès SNMP (ACL, *community*).
+Les capteurs de services (HTTP, TCP, TLS, DNS, NTP, LDAP, SIP, SQL : 5432, 1433, 3306, 1521 pour Oracle) utilisent le
+port du service supervisé. Adekio ne
+contacte jamais les agents et n'interroge aucune boîte aux lettres (pas d'IMAP).
+
+Côté équipements réseau, autorisez l'adresse du serveur Adekio (ou du collecteur) dans leurs listes d'accès SNMP
+(ACL, *community*) et SSH.
 
 Les trois derniers flux sont **facultatifs** : sans Internet, la carte du monde, les images du globe et les villes
 embarquées restent disponibles. Un administrateur peut couper ces services ou désigner un serveur de tuiles interne
@@ -104,7 +127,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.2.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.3.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -153,7 +176,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.2.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.3.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -205,7 +228,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.2.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.3.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -226,7 +249,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.2.0
+ADEKIO_VERSION=1.3.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -903,6 +926,11 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
 
 ### 6.11 SNMP avancé : MIB, explorateur, états, seuils par port
 
+- **MIB standard livrées** : 370 modules des sources officielles (RFC de l'IETF, registres de l'IANA, Net-SNMP 5.9 :
+  SNMPv2-MIB, IF-MIB, HOST-RESOURCES-MIB, ENTITY-MIB, ENTITY-SENSOR-MIB, UPS-MIB, Printer-MIB, BRIDGE-MIB, BGP4-MIB,
+  OSPF-MIB, UCD-SNMP-MIB…) sont intégrées : les OID standard sont nommés dès l'installation, sans rien charger. La liste
+  est dans **Paramètres > Supervision > MIB > MIB standard**. Un fichier que vous chargez sous le même nom de module
+  remplace la version livrée.
 - **Paramètres > Supervision > MIB > Charger des MIB** : déposez les fichiers MIB de vos constructeurs (plusieurs à la
   fois ; un module qui en importe un autre attend que celui-ci soit chargé, la liste le signale). Les OID sont alors
   **nommés** partout : explorateur, vérifications, **traps reçus** (« upsOnBattery upsState.0=onBattery(2) » au lieu
@@ -938,6 +966,10 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
 - Fiche d'un élément > Supervision > Configuration > **Seuils de cet élément** : remplace, pour cet élément seulement,
   les seuils d'une vérification de son profil, ou la **désactive** (la mesure est gardée, sans alerte) : un serveur
   de calcul toujours à 95 % de processeur garde le profil commun.
+- **Seuils d'un volume ou d'une ligne** : dans le même tableau, « Seuils d'un volume ou d'une ligne » choisit une série
+  d'une mesure à plusieurs séries (le volume `D:` d'un serveur, la ligne `/var` d'un tableau SNMP) et lui donne ses
+  propres seuils, ou la désactive : le volume de sauvegarde toujours plein n'alerte plus, les autres gardent le seuil
+  de la mesure.
 - **Réglages d'un capteur** (comme dans PRTG) : fiche > Supervision > choisir le capteur > onglet *Paramètres* (capteur
   principal) ou *Modifier* (autres capteurs). Le tableau **Seuils de cet élément** donne, par canal, un **nom affiché**,
   les seuils d'avertissement et d'erreur, et des **limites dans l'autre sens** : un plancher pour des seuils hauts (alerte
@@ -965,10 +997,18 @@ Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
   2 s par défaut), strate.
 - **Annuaire LDAP** : connexion anonyme ou avec un identifiant « Utilisateur et mot de passe » (DN ou compte@domaine),
   LDAP ou LDAPS, puis une recherche si une base est indiquée (nombre d'entrées trouvées).
-- **Base de données (SQL)** : PostgreSQL, SQL Server ou MySQL / MariaDB, base, **une seule requête de lecture**
+- **Base de données (SQL)** : PostgreSQL, SQL Server, MySQL / MariaDB ou **Oracle** (nom de service, port 1521), base, **une seule requête de lecture**
   (`SELECT count(*) AS en_attente FROM commandes WHERE statut = 'bloquee'`) ; ajoutez une mesure `sql.en_attente`
   avec la **colonne** `en_attente` de la première ligne. Ni écriture, ni verrou, ni procédure stockée (`EXEC`) : la requête est refusée. La requête tourne dans une transaction en lecture seule
-  (PostgreSQL, MySQL) ; **donnez au capteur un compte qui ne peut que lire** (indispensable sur SQL Server).
+  (PostgreSQL, MySQL, Oracle) ; **donnez au capteur un compte qui ne peut que lire** (indispensable sur SQL Server).
+- **Serveur RADIUS** (profil livré) : une demande d'accès (PAP) avec un **compte de test**, signée (Message-Authenticator,
+  exigé par les serveurs protégés contre BlastRADIUS). Identifiant « RADIUS » : utilisateur, mot de passe et secret
+  partagé ; déclarez le serveur Adekio (ou le collecteur) comme client RADIUS. Accepté : normal ; refusé : critique (le
+  serveur répond mais rejette le compte) ; défi (second facteur) : avertissement. Temps de réponse mesuré. UDP 1812.
+- **Serveur DHCP** (profil livré) : une demande d'offre (DHCPDISCOVER) vers le serveur ; aucune adresse n'est louée
+  (pas de DHCPREQUEST, l'offre expire seule). La réponse arrive sur le port client UDP 68 du réseau du serveur :
+  sondez ce capteur par le **collecteur du site** (ou un serveur Adekio sur le même réseau ou derrière le relais DHCP).
+  Mesures : offre reçue, temps de réponse.
 - **Port TCP** : « Texte envoyé » puis « Texte attendu en réponse » vérifient un service qui répond par une bannière
   (SMTP `220`, FTP…).
 - **Téléphonie (SIP)** : une requête SIP OPTIONS en UDP (port 5060 par défaut) vers l'IPBX, le SBC ou le trunk de
@@ -979,6 +1019,17 @@ Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
   calculée depuis le temps de réponse, la gigue et la perte (modèle E simplifié). Sondé par le **collecteur d'un
   magasin** vers l'IPBX ou l'opérateur, ce capteur montre la qualité du lien de ce site.
 
+- **Heartbeat (push)** (profil livré, comme « HTTP Push » de PRTG ou Healthchecks) : c'est la tâche surveillée qui
+  appelle Adekio. Ajoutez le capteur, réglez « Appel attendu toutes les (s) » (3600 : chaque heure ; 86400 : chaque
+  jour), puis **Générer l'URL** (`https://<adekio>/api/v1/push/adkp_…`, montrée une seule fois, remplaçable) et copiez-la
+  à la fin de la sauvegarde, du script planifié ou du traitement de nuit :
+  `curl -fsS "https://adekio.exemple/api/v1/push/adkp_…?status=ok&rows=1200"` ou
+  `Invoke-RestMethod "https://adekio.exemple/api/v1/push/adkp_…?status=ok"`. Un appel en retard (au-delà de la période
+  plus une marge) ou absent passe le capteur en erreur. L'appel peut porter un état (`status=ok|warning|critical`), un
+  message, une valeur (`value=42`) et d'autres valeurs numériques (`rows=1200` → mesure `push.rows` à seuiller), en
+  paramètres, en JSON `{"status", "message", "value", "values"}` ou avec la sortie d'un script PRTG. Le dernier appel
+  est gardé en mémoire : après un redémarrage du serveur, le capteur attend une période avant d'échouer.
+
 Puis, sur la fiche d'un élément, ajoutez un capteur avec ce profil (Supervision > Capteurs) et **« Tester maintenant »**
 avant d'enregistrer.
 
@@ -987,7 +1038,8 @@ avant d'enregistrer.
 Profils **Windows (WinRM)** et **Linux (SSH)** (et leurs copies), en plus du processeur et de la mémoire :
 
 - **Volume** (`disk.used_pct`) : une série par volume (C:, D:, /, /var…), chacun comparé au seuil ; l'alerte nomme
-  le volume (« D: 96.0 % (≥ 95 %) »). « Disque le plus plein » reste disponible.
+  le volume (« D: 96.0 % (≥ 95 %) »). « Disque le plus plein » reste disponible. Un volume peut avoir **ses propres
+  seuils** (§ 6.12, « Seuils d'un volume ou d'une ligne »).
 - **Services surveillés** / **Processus surveillés** : un nom par ligne (Windows : nom du service, W3SVC, et de
   l'exécutable, w3wp.exe ; Linux : unité systemd et nom de la commande). Mesures « Services arrêtés » et « Processus
   absents » (critique à 1 par défaut) : l'alerte nomme ceux qui manquent.
@@ -997,6 +1049,15 @@ Profils **Windows (WinRM)** et **Linux (SSH)** (et leurs copies), en plus du pro
 - **Vos propres valeurs** : « Ajouter une mesure » `wmi.<nom>` avec une requête WQL (Windows : un compteur de
   performances, `SELECT CurrentConnections FROM Win32_PerfFormattedData_W3SVC_WebService WHERE Name='_Total'`) ou
   `cmd.<nom>` avec une commande (Linux : `mailq | grep -c ^[A-F0-9]`, le premier nombre affiché).
+
+**Kerberos** (comptes du domaine) : dans l'identifiant WinRM, *Authentification* **Kerberos (domaine)**, le compte
+`svc-adekio@chu.local`, et facultativement le domaine (royaume, sinon celui du compte) et les contrôleurs de domaine
+(sinon trouvés dans le DNS, `_kerberos._tcp`). Adekio demande un ticket au contrôleur (TCP 88), l'élément doit donc être
+nommé par son **nom DNS** (FQDN : une adresse IP n'a pas de nom de service `HTTP/…`) et les horloges réglées à
+5 minutes près. Les messages restent chiffrés en HTTP (5985), comme avec NTLM ; en HTTPS, le ticket est lié au
+certificat (*Extended Protection*). AES seulement (RC4 refusé). Utile quand NTLM est restreint ou désactivé par
+stratégie de groupe. Vérifier avant de généraliser :
+`ADEKIO_PROBE_PASSWORD=… adekio probe winrm --host srv01.chu.local --user svc-adekio@chu.local --kerberos`.
 
 Profils livrés : **Windows IIS**, **Windows Active Directory**, **Windows Exchange** (services du rôle, volumes,
 compteurs de performances du rôle). Leurs noms de classes WMI n'ont pas encore été vérifiés sur un vrai serveur :
@@ -1110,6 +1171,30 @@ d'adresses MAC des commutateurs (Q-BRIDGE ou BRIDGE-MIB) et la table ARP des rou
 de bord (sans voisin LLDP / CDP, 4 adresses au plus) et reconnue (interface connue de l'inventaire, ou son IP via l'ARP)
 crée un lien « Connecté à » d'origine *fdb*. La découverte doit donc interroger aussi les commutateurs et un routeur du
 site. Cisco IOS sans Q-BRIDGE ne donne que le VLAN 1 (table par VLAN non lue).
+
+### 6.20 Modèles d'équipements : détection automatique des capteurs
+
+Comme la découverte automatique de PRTG : un **modèle d'équipement** reconnaît des équipements (préfixe de sysObjectID,
+texte du sysDescr, classe, fabricant, modèle) et propose des capteurs. **L'équipement est interrogé avant** (par le
+serveur ou par le collecteur de son site) : seuls les capteurs dont les OID répondent sont créés, un capteur déjà
+présent n'est pas dupliqué, et le quota de l'entité s'applique.
+
+- **Paramètres > Supervision > Modèles** : la **bibliothèque livrée** (25 modèles) — système MIB-2, ressources du
+  système (processeurs, mémoire, stockage), Linux / Unix Net-SNMP, capteurs matériels ENTITY-SENSOR, pile TCP/IP,
+  spanning tree, PoE, VRRP, sessions BGP, voisins OSPF, onduleurs (UPS-MIB), imprimantes (Printer-MIB : consommables,
+  bacs, alertes) ; constructeurs : Cisco, Juniper, HPE Aruba / ProCurve, Huawei, H3C / Comware, MikroTik, Fortinet,
+  Palo Alto, Check Point, Dell iDRAC, HPE iLO, Synology, APC. Les modèles des MIB standard s'appuient sur les RFC ;
+  **les OID des constructeurs viennent de leur documentation et n'ont pas encore été vérifiés sur de vrais
+  équipements** : un capteur qui ne répond pas n'est simplement pas créé.
+- **Vos modèles** : *Nouveau modèle* (critères de reconnaissance, puis les **profils** à ajouter, un « principal » qui
+  devient la supervision principale d'un élément qui n'en a pas ; OID exigés facultatifs). Depuis la fiche d'un élément
+  déjà bien supervisé, *Créer un modèle à partir de cet élément* reprend ses capteurs. Un modèle peut être désactivé.
+- Fiche d'un élément > Supervision > **Détecter** : l'aperçu liste, modèle par modèle, les capteurs qui répondent (« à
+  créer », « déjà présent », « sans réponse ») ; décochez un modèle, puis *Créer N capteurs*. Identifiant SNMP : celui
+  de la supervision de l'élément, hérité de son lieu ou de son entité, ou un autre ; adresse facultative (hôte[:port]).
+- **Inventaire** > sélection > **Détecter les capteurs (modèles)** : la même chose sur des centaines d'éléments.
+- **Découverte** > tâche SNMP > *Détecter les capteurs avec les modèles d'équipements* : chaque équipement découvert et
+  supervisé par la tâche reçoit aussi les capteurs des modèles auxquels il répond.
 
 ## 7. Démonstration client : le scénario
 

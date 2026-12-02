@@ -17,9 +17,10 @@ TimeoutStopSec=30s
 StateDirectory=adekio-collector
 StateDirectoryMode=0750
 
-# ICMP polling without root; the collector listens on no port.
-AmbientCapabilities=CAP_NET_RAW
-CapabilityBoundingSet=CAP_NET_RAW
+# ICMP polling without root; the ports below 1024 of the traps and syslog received for the server
+# (UDP 162, 514) and of the DHCP sensors (UDP 68).
+AmbientCapabilities=CAP_NET_RAW CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE
 
 # Hardening: read-only system, no privilege escalation.
 NoNewPrivileges=true
