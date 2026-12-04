@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.3.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.4.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.3.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.4.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.3.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.4.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.3.0
+ADEKIO_VERSION=1.4.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -325,7 +325,11 @@ server:
 
 L'adresse devient `https://adekio.poc.local:8080`. Avec un certificat auto-signé, le navigateur avertit la première
 fois ; les agents et collecteurs doivent recevoir ce certificat (voir sections 5.5 et 6.9). Un proxy inverse
-(IIS, nginx) peut aussi porter HTTPS devant Adekio.
+(IIS, nginx) peut aussi porter HTTPS devant Adekio : déclarez-le alors dans `server.trusted_proxies` (adresses ou
+réseaux séparés par des virgules, `ADEKIO_SERVER_TRUSTED_PROXIES`), sinon tous les clients semblent venir du proxy
+(limite des tentatives de connexion commune, journal d'audit, réseaux autorisés des liens publics d'écrans). Adekio lit
+alors l'en-tête `X-Forwarded-For` du proxy (de droite à gauche, en sautant les proxys déclarés) ; laissez le réglage vide
+sans proxy, l'en-tête serait falsifiable. *Paramètres > Santé* affiche l'adresse que le serveur voit pour vous.
 
 ---
 
@@ -397,7 +401,12 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
 
 **Paramètres > Utilisateurs** :
 
-NaN
+- **Comptes** > *Nouveau compte* : identifiant, nom, e-mail, et *Ajouter un droit* = un rôle sur une entité
+  (± sous-entités), éventuellement limité à des lieux. Rôles livrés : **Administrateur**, **Technicien**, **Opérateur**,
+  **Lecteur**. Un mot de passe provisoire est affiché une fois, à changer à la première connexion.
+- **Groupes** > *Nouveau groupe* : des droits (rôle + entité, éventuellement limités à une ou plusieurs régions ou sites)
+  donnés à ses membres, ajoutés à la main ou venus d'un groupe d'annuaire (ci-dessous) ; un compte cumule ses droits et
+  ceux de ses groupes.
 - **Rôles** > *Nouveau rôle* : un nom libre et une **grille** : chaque domaine est réglé sur *Aucun accès* (croix),
   *Lecture* (livre) ou *Écriture* (crayon) ; écrire un domaine permet aussi de le lire.
   - *Inventaire* : éléments, lieux et relations ; entités ; contrats et fournisseurs ; adresses IP ;
@@ -429,6 +438,13 @@ NaN
   distinctif LDAP complet (`CN=…,OU=…,DC=…`) ; un lien plus ancien qui ne l'est pas est signalé « ignoré » dans l'onglet
   *Groupes* : choisissez l'annuaire. Un compte d'annuaire sans aucun droit reçoit « identifiant ou mot de passe
   incorrect » (rien n'indique que son mot de passe est bon).
+  **Synchronisation** (annuaire LDAP, réglage *Synchronisation des comptes* : toutes les 1, 4, 12 ou 24 heures, ou
+  bouton **Synchroniser**) : chaque compte venu de l'annuaire est relu avec le compte de service. Un compte que l'annuaire
+  ne connaît plus (supprimé, désactivé : le filtre AD livré écarte les comptes désactivés, ou sorti de la base) est
+  **désactivé** dans Adekio, ses sessions et ses jetons d'API prennent fin aussitôt ; il est réactivé s'il revient. Nom,
+  e-mail et groupes suivent l'annuaire. Rien n'est désactivé si l'annuaire ne répond pas ou si la moitié de ses comptes
+  disparaissaient d'un coup (base ou filtre modifié par erreur) : la fiche de l'annuaire affiche alors la raison. Un
+  fournisseur OpenID Connect ne s'interroge pas : ses comptes sont vérifiés à leur connexion.
 - **Blocage après des échecs** : après plusieurs mots de passe faux, un compte est bloqué quelques minutes, sans que le
   message le dise (même réponse qu'un mot de passe faux) ; l'adresse de sa dernière connexion réussie n'est pas bloquée,
   pour qu'un tiers ne puisse pas empêcher son titulaire d'entrer. Les jetons d'API se créent depuis une session ouverte
@@ -438,7 +454,14 @@ NaN
   Google Authenticator, FreeOTP…, puis un premier code ; 10 codes de secours à garder). Sur l'onglet *Rôles*, l'interrupteur
   **Double authentification obligatoire** l'impose aux comptes locaux du rôle (Administrateur compris) : ils la configurent
   à leur prochaine connexion avant d'accéder à Adekio. Téléphone perdu : *Comptes* > menu du compte > *Retirer la double
-  authentification*. Les comptes d'annuaire utilisent celle de leur fournisseur d'identité.
+  authentification* (retire aussi les clés d'accès). Les comptes d'annuaire utilisent celle de leur fournisseur d'identité.
+- **Clés d'accès (passkeys) et clés de sécurité** (comptes locaux) : *Mon compte* > *Clés d'accès* > *Ajouter une clé* :
+  une clé d'accès du téléphone ou de l'ordinateur (Windows Hello, Touch ID, gestionnaire de mots de passe) ou une clé
+  USB / NFC (YubiKey…). Une clé sert de **second facteur** après le mot de passe (*Utiliser une clé d'accès*), et de
+  **connexion sans mot de passe** (*Se connecter avec une clé d'accès*) quand elle vérifie le code PIN, l'empreinte ou le
+  visage. Elle satisfait la double authentification obligatoire d'un rôle ; la première clé donne 10 codes de secours.
+  Une clé est liée à l'adresse du serveur (son nom d'hôte) : enregistrez-la depuis l'adresse habituelle, en **HTTPS**
+  (seul `localhost` s'en passe).
 
 Démonstration du cloisonnement : un technicien limité à « Clinique Nord » ne voit que ses éléments, sites et alertes.
 
@@ -741,14 +764,28 @@ maintenance sur chacune d'elles.
 **Paramètres > Notifications** :
 
 1. **Serveur de messagerie** : relais SMTP du client (adresse, port, sécurité, compte éventuel, expéditeur), langue des
-   messages, adresse publique d'Adekio (pour les liens) ; bouton *Envoyer un e-mail de test*.
+   messages, adresse publique d'Adekio (pour les liens) ; bouton *Envoyer un e-mail de test*. Les e-mails partent mis
+   en page (HTML, avec une partie texte pour les messageries qui l'affichent seule).
+   - **Lien « Acquitter » dans les e-mails** (désactivé par défaut, exige l'adresse publique) : un e-mail sur une alerte
+     ouverte, envoyé à un **compte** de la plateforme (rôle ou personne d'astreinte, pas une adresse fixe), porte un
+     bouton *Acquitter l'alerte*. Il ouvre une page qui montre l'alerte et l'acquitte au nom de ce compte, sans
+     connexion, avec un commentaire et une durée facultatifs. Le lien vaut 7 jours ; les droits du compte sont
+     vérifiés à l'usage (compte désactivé, droit retiré : refusé) ; le simple fait d'ouvrir le lien (antivirus de
+     messagerie) n'acquitte rien ; l'acquittement figure au journal d'audit au nom du compte. Désactiver l'option
+     invalide tous les liens déjà envoyés.
 2. **Canaux** > *Nouveau canal* : **E-mail** (adresses fixes, et/ou les titulaires d'un rôle sur l'entité de
    l'élément) ou **Webhook** (JSON complet, `{"text": …}` pour Slack, Mattermost, Rocket.Chat, Google Chat, ou
    **Microsoft Teams** : dans Teams, Flux de travail › « Publier dans un canal lorsqu'une requête webhook est reçue »,
    puis coller l'URL ; signature HMAC facultative). Bouton *Tester*.
+   - **Texte seul** (e-mail) : sans mise en page HTML, pour une passerelle e-mail → SMS par exemple.
+   - **Personnaliser les messages** : objet et texte d'un e-mail, texte d'un webhook `{"text": …}`, écrits avec des
+     variables (`{item}`, `{site}`, `{status}`, `{metric}`, `{message}`, `{link}`, `{ack_link}`…, à insérer d'un clic).
+     Exemple d'objet : `{status} : {item} ({site})`. Seuls les messages d'un changement d'alerte suivent le modèle ; un
+     message groupé garde sa forme habituelle. Champ vide : message standard. *Tester* montre le résultat.
 3. **Règles** > *Nouvelle règle* : périmètre (entité ± sous-entités), gravité minimale, événements (ouverture,
    aggravation, résolution, **acquittement** avec son commentaire, **réouverture**, **collecteur injoignable**,
-   **échéance d'un contrat**), canaux, rappel tant qu'une alerte reste ouverte.
+   **échéance d'un contrat**, **objectif de service menacé ou manqué** § 6.7), canaux, rappel tant qu'une alerte reste
+   ouverte.
    - **Délai d'envoi** : l'ouverture n'est annoncée qu'après N minutes, et pas du tout si l'alerte est résolue
      entre-temps (micro-coupures filtrées). Acquittée entre-temps, elle attend : elle part si l'acquittement est retiré
      ou arrive à échéance. Rien ne part pendant une maintenance ; les rappels comptent à partir de l'envoi.
@@ -758,9 +795,18 @@ maintenance sur chacune d'elles.
      n'est prévenu que si personne n'a acquitté l'alerte en 30 minutes.
    - **Seulement certains jours et heures** : par exemple une règle « Astreinte » du lundi au dimanche de 18:00 à 08:00
      (fin avant début = la nuit), et une règle « Équipe » du lundi au vendredi de 08:00 à 18:00.
+   - **Jours fériés** : avec un calendrier (onglet *Jours fériés*), un jour férié compte comme un **dimanche** : la
+     règle « Équipe » se tait le 11 novembre, la règle « Astreinte » qui couvre le dimanche prend le relais toute la
+     journée.
+4. **Jours fériés** > *Nouveau calendrier* : jours fériés calculés chaque année (France métropolitaine, Alsace-Moselle,
+   Guadeloupe, Martinique, Guyane, La Réunion, Mayotte : Pâques, Ascension et Pentecôte comprises, abolition de
+   l'esclavage pour l'outre-mer) et/ou jours ajoutés à la main (pont, fermeture). La liste montre les douze prochains
+   mois. Un calendrier sert à toute la plateforme ; il ne se supprime pas tant qu'une règle l'utilise.
 
 Une panne de site (des centaines d'alertes) donne 2 ou 3 messages récapitulatifs par destinataire, pas des centaines.
-**Historique** garde les envois 90 jours.
+**Historique** garde les envois 90 jours. Les messages à envoyer sont gardés en base : un redémarrage du serveur ou
+une panne du relais SMTP ne perd rien. Un envoi en échec est retenté après 10 s, 1 min, 5 min et 15 min, puis toutes
+les 30 minutes pendant 24 heures ; un bandeau d'*Historique* signale les messages en attente et la dernière erreur.
 
 **Jira Service Management** (édition Entreprise ; sans licence, les envois échouent avec un message dans
 *Historique*) : dans JSM, *Operations > Integrations* > ajoutez une intégration **API** et copiez sa clé.
@@ -784,6 +830,24 @@ durée des pannes). **Exporter (CSV)** pour Excel, **PDF** (rapport mis en page)
 (mise en page papier claire). Le **PDF** fait partie de l'édition Entreprise. L'historique commence à l'installation de la v1.0. Le temps passé en **maintenance**
 (fenêtre ou maintenance d'un élément, § 6.5) n'est compté ni comme disponible ni comme panne : une intervention
 planifiée ne dégrade pas le taux (depuis la version avec l'étape 57 ; les maintenances antérieures restent comptées).
+
+**Heures ouvrées** (édition Entreprise) : *Heures comptées* > *Heures ouvrées* : jours, de, à (une fin avant le début
+couvre la nuit), fuseau, et un **calendrier de jours fériés** (Paramètres > Notifications > Jours fériés, § 6.6) dont les
+jours comptent comme des dimanches. Seul le temps passé dans ces plages compte : une panne la nuit ou le week-end
+n'entame pas la disponibilité, et une panne commencée la veille ne compte qu'à partir de l'ouverture. Le réglage reste
+dans l'adresse de la page (à mettre en favori), passe dans le **PDF** et se règle aussi par envoi planifié.
+
+**Objectifs de service** (onglet du même nom, édition Entreprise ; droit *Rapports : écriture* sur l'entité) :
+*Nouvel objectif* > nom, entité, filtre facultatif (classe, lieu, étiquette), **cible** (99,9 %…), **période glissante**
+(les 7, 30 ou 90 derniers jours, aujourd'hui compris), fuseau, heures ouvrées facultatives. Le **budget
+d'indisponibilité** est le temps de panne que la cible autorise sur le temps mesuré (99,9 % sur 30 jours : 43 min par
+élément supervisé en continu). Chaque carte donne la disponibilité, ce qui reste du budget, le nombre de pannes et le
+**rythme sur 24 h** (×1 : le budget s'épuise juste à la fin de la période ; ×3 : trois fois plus tôt). L'objectif est
+**menacé** sous un quart du budget, **manqué** quand la disponibilité passe sous la cible. Un clic ouvre le détail : le
+budget restant jour après jour, l'indisponibilité de chaque jour, les éléments les plus touchés (ceux que le compte
+voit). Les chiffres couvrent toute l'entité de l'objectif, comme un rapport planifié. Une règle de notification avec
+l'événement **Objectif de service menacé ou manqué** (§ 6.6) prévient au passage d'un état au suivant (vérification
+toutes les heures).
 
 **Envois planifiés** (édition Entreprise ; en bas de la page, administrateurs de la supervision) : *Nouvel envoi* > nom, entité (le rapport
 ne contient que ses éléments et ceux de ses sous-entités), chaque semaine (jour, heure) ou chaque mois (jour, heure),
@@ -835,9 +899,16 @@ pour le responsable du NOC) : *Nouvel écran* > nom, **entité** (l'écran ne mo
   mises à jour la prolongent) mais pas plus de 7 jours (`security.session_max_age`) : il faut alors se reconnecter ;
 - **lien public** (`/k/<clé>`, facultatif) : sans compte. À **limiter aux réseaux des écrans** (champ *Réseaux
   autorisés*, par exemple le VLAN des téléviseurs) et éventuellement à une date d'expiration ; *Nouveau lien* coupe
-  aussitôt l'ancien. La fenêtre indique le dernier affichage (heure, adresse). Derrière un proxy inverse, l'adresse vue
-  est celle du proxy : restreignez alors les réseaux sur le proxy. Le lien public montre toute l'entité de l'écran :
+  aussitôt l'ancien. La fenêtre indique le dernier affichage (heure, adresse). Derrière un proxy inverse, déclarez-le dans
+  `server.trusted_proxies` (§ 2.D) : sinon l'adresse vue est celle du proxy et il faut restreindre les réseaux sur lui.
+  Le lien public montre toute l'entité de l'écran :
   l'activer demande de lire cette entité sans limite de lieu.
+
+**Rotation** : dans l'éditeur, sans sélection, section *Rotation* > *Ajouter un écran* : les écrans choisis (de la même
+entité seulement) s'affichent à tour de rôle après celui-ci, chacun pendant la durée réglée (15 s à 10 min), sur
+l'adresse privée comme sur le lien public de cet écran, qui suffit pour tout le mur. Des points en bas à droite
+indiquent l'écran affiché. Un écran retiré de l'entité ou supprimé sort de la rotation ; un compte qui ne voit pas un des
+écrans passe au suivant.
 
 Sur un **Raspberry Pi** (Raspberry Pi OS avec bureau) relié au téléviseur, lancer Chromium en kiosque au démarrage :
 
@@ -982,7 +1053,7 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
   ces réglages et ces seuils sans rien enregistrer ; tester un profil pas encore enregistré demande le droit
   d'administration de la supervision sur l'entité de l'élément.
 
-### 6.13 Capteurs applicatifs : API REST, DNS, NTP, LDAP, SQL
+### 6.13 Capteurs applicatifs : API REST, DNS, NTP, LDAP, SQL, messagerie, scénarios web
 
 Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
 
@@ -1029,6 +1100,32 @@ Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
   paramètres, en JSON `{"status", "message", "value", "values"}` ou avec la sortie d'un script PRTG. Le dernier appel
   est gardé en mémoire : après un redémarrage du serveur, le capteur attend une période avant d'échouer.
 
+- **Serveur SMTP** (profil livré) : bannière (texte attendu facultatif, par exemple `ESMTP`), EHLO, STARTTLS quand le
+  serveur le propose, puis connexion si le capteur a un identifiant « Utilisateur et mot de passe ». Aucun message
+  envoyé. Chiffrement : « STARTTLS si proposé » (défaut ; sans TLS, le mot de passe n'est **jamais** envoyé),
+  « STARTTLS obligatoire », « TLS dès la connexion » (ports 465, 993, 995) ou « Aucun » (en clair, réseau de confiance
+  seulement). Mesures : temps de réponse, jours avant l'expiration du certificat. Port 25 par défaut.
+- **Boîte aux lettres IMAP / POP3** (profils livrés) : connexion avec l'identifiant de la boîte, nombre de messages
+  (dossier IMAP ouvert en lecture seule ; INBOX par défaut). **Aller-retour** (facultatif, dans le profil : un profil
+  par boîte) : relais SMTP (`mx.exemple.fr:25`, sans authentification) et adresse de la boîte ; à chaque sondage, un
+  message au sujet `[adekio-probe] …` est envoyé par le relais, attendu dans la boîte (toutes les 2 s, 60 s au plus par
+  défaut), puis **supprimé** avec les restes d'un aller-retour précédent. Mesure `mail.roundtrip_ms` (bouton
+  « Aller-retour » du profil). Utilisez une boîte dédiée : les autres messages ne sont jamais touchés.
+- **Scénario web (plusieurs étapes)** : un parcours rejoué dans l'ordre, cookies gardés (page de connexion,
+  formulaire, page protégée, appel d'API). Chaque étape : adresse (`/login` suit l'adresse de l'élément, ou une URL
+  complète), méthode, en-têtes, corps (formulaire `a=1&b=2` ou JSON), codes attendus, **texte attendu** et **texte
+  interdit** (« Mot de passe incorrect »). Une étape peut **lire une valeur** dans sa réponse (expression régulière dont
+  le premier groupe est la valeur : `name="csrf" value="([^"]+)"`) reprise ensuite par `{csrf}`. L'identifiant du
+  capteur (« Utilisateur et mot de passe ») remplit `{user}`, `{password}` et `{basic_auth}` (en-tête
+  `Authorization: Basic {basic_auth}`), **envoyés seulement à l'hôte de l'élément** (une étape ou une redirection vers un
+  autre hôte qui les porte échoue). Mesures : durée du scénario, de chaque étape (une série par étape), étapes
+  réussies ; l'alerte nomme l'étape en échec (« étape 2 « Connexion » : "Bienvenue" introuvable »).
+- **Traceroute** (profil livré) : la route vers l'élément (ICMP, IPv4, 30 sauts au plus par défaut) : nombre de sauts,
+  aller-retour, et **changement de chemin** depuis le sondage précédent (avertissement) ; le chemin
+  (`10.0.0.1 > * > 192.0.2.7 (3 sauts)`) s'affiche dans le message du capteur. Il faut le droit d'ouvrir un socket ICMP
+  brut (CAP_NET_RAW, donné par les services Linux du serveur et du collecteur ; sous Windows, le compte du service).
+  L'image Docker tourne sans ce droit : faites sonder ce capteur par un collecteur installé en service.
+
 Puis, sur la fiche d'un élément, ajoutez un capteur avec ce profil (Supervision > Capteurs) et **« Tester maintenant »**
 avant d'enregistrer.
 
@@ -1063,7 +1160,7 @@ compteurs de performances du rôle). Leurs noms de classes WMI n'ont pas encore 
 « Tester maintenant » sur la fiche d'un serveur avant de les généraliser ; une valeur introuvable passe le capteur en
 avertissement en nommant la mesure.
 
-### 6.15 Matériel : serveurs (Redfish) et onduleurs
+### 6.15 Matériel et virtualisation : Redfish, onduleurs, vSphere, Proxmox, Veeam
 
 - **Serveurs physiques** : créez un identifiant « Utilisateur et mot de passe » (un compte en lecture seule du BMC : iLO,
   iDRAC, XClarity…), puis sur la fiche du serveur un capteur **Serveur physique (Redfish)** dont l'adresse est celle du
@@ -1085,6 +1182,11 @@ avertissement en nommant la mesure.
   **serveur de sauvegarde** (API REST, port 9419, à ouvrir dans son pare-feu depuis le serveur Adekio ou le collecteur).
   Chaque travail actif a sa série (0 réussi, 1 avertissement, 2 échec) : l'alerte nomme le travail en échec. Mesures
   à ajouter au besoin : nombre de travaux en échec, en avertissement.
+- **Proxmox VE** (profil livré) : un identifiant « Proxmox VE » (jeton d'API avec le rôle **PVEAuditor** sur « / »,
+  Centre de données > Permissions > Jetons d'API), puis un capteur sur l'élément d'un **nœud** (port 8006) : chaque nœud
+  (en ligne, processeur, mémoire), chaque stockage disponible (espace utilisé ; un stockage partagé, Ceph ou NFS, compté
+  une fois) a sa série et ses seuils ; VM et conteneurs démarrés et arrêtés. Un seul appel par sondage
+  (`/cluster/resources`). Le certificat d'un nœud (signé par l'autorité du cluster) n'est pas vérifié par défaut.
 
 ---
 

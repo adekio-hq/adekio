@@ -12,6 +12,12 @@ server:
     # HTTPS is enabled when both files are set (PEM format).
     cert_file: ""
     key_file: ""
+  # Reverse proxies (nginx, HAProxy, IIS ARR, load balancer) in front of Adekio: their
+  # X-Forwarded-For header then gives the address of the client (sign-in limits, audit, sessions,
+  # networks of the public screen links). Addresses or networks, separated by commas.
+  # Leave empty when clients connect directly: the header would be forged.
+  #   trusted_proxies: "10.0.0.5, 192.168.10.0/24"
+  trusted_proxies: ""
 
 database:
   # The scheme selects the database engine. Leave empty to start without database.
