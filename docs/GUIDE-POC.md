@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.4.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.5.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.4.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.5.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.4.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.5.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.4.0
+ADEKIO_VERSION=1.5.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -754,7 +754,8 @@ Démonstration rapide depuis un poste Linux : `logger -n <serveur> -P 514 -d "In
 ### 6.5 Maintenance
 
 Menu **Maintenance** > *Planifier une maintenance* : un lieu, une entité ou des éléments, une fois ou chaque jour /
-semaine à heure fixe. Pendant la fenêtre, les éléments restent mesurés mais n'ouvrent ni alerte ni notification. Depuis
+semaine / mois à heure fixe. **Chaque mois** : un jour du mois (1 à 31 ; un jour absent d'un mois tombe son dernier
+jour) ou le dernier jour, ou bien un rang de jour de la semaine (« 2e mardi », « dernier vendredi », 1er à 4e ou dernier). Pendant la fenêtre, les éléments restent mesurés mais n'ouvrent ni alerte ni notification. Depuis
 l'onglet Supervision d'un élément, une maintenance rapide de 1 à 24 h. Une maintenance d'une filiale sur un site partagé
 ne concerne que les éléments de la filiale (et de ses sous-entités) ; « avec les sous-entités » demande le droit de
 maintenance sur chacune d'elles.
@@ -1297,6 +1298,24 @@ présent n'est pas dupliqué, et le quota de l'entité s'applique.
 - **Découverte** > tâche SNMP > *Détecter les capteurs avec les modèles d'équipements* : chaque équipement découvert et
   supervisé par la tâche reçoit aussi les capteurs des modèles auxquels il répond.
 
+### 6.21 Exporter et importer la configuration de supervision
+
+Pour préparer la supervision sur une installation de test (un labo, une maquette) puis la reprendre en production :
+**Paramètres > Supervision > Export / import** (administrateurs de la supervision de toute la plateforme).
+
+- **Exporter** télécharge un fichier JSON : scripts (avec leur contenu), profils écrits par les administrateurs (pas les
+  profils livrés, présents partout), modèles d'équipements, règles de supervision et, avec le droit de lecture des
+  événements, règles d'événements. **Aucun identifiant n'est exporté** : une règle garde seulement le nom du sien. Les
+  en-têtes et corps de requête des profils partent tels quels : n'y laissez pas de secret.
+- **Importer** : choisissez le fichier, *Aperçu* liste ce qui serait créé, remplacé, gardé ou refusé sans rien changer,
+  puis *Importer*. Les objets sont retrouvés **par leur nom** (un profil par le nom de son script, un modèle et une règle
+  par le nom de leurs profils, une règle par le nom de ses étiquettes, de son entité, de son lieu et de son identifiant).
+  Un objet de même nom est gardé, sauf avec *Remplacer les objets de même nom*. Chaque objet est vérifié comme s'il
+  était saisi ; un objet refusé n'arrête pas les autres. Un identifiant absent : la règle est importée sans lui (à
+  compléter). Les profils et modèles créés appartiennent à l'entité racine.
+- Les règles d'événements demandent le droit d'écriture sur les événements ; un fichier d'une version plus récente
+  d'Adekio est refusé (mettre l'installation à jour d'abord).
+
 ## 7. Démonstration client : le scénario
 
 Un déroulé d'une heure qui montre la valeur, dans cet ordre :
@@ -1326,20 +1345,39 @@ Un déroulé d'une heure qui montre la valeur, dans cet ordre :
 
 ## 8. Exploiter : sauvegarde, mise à jour, dépannage
 
-### 8.1 Sauvegarder
+### 8.1 Sauvegarder et restaurer
 
-À sauvegarder ensemble :
-
-- la **base** : `pg_dump -Fc -U adekio adekio > adekio.dump` (PostgreSQL) ; `BACKUP DATABASE adekio TO DISK = …`
-  (SQL Server) ;
-- le **dossier de données** : `secret.key` (**sans lui, les identifiants enregistrés sont indéchiffrables**), `tsdb\`
-  (mesures) ; plus `config.yaml`.
+**Sauvegarde quotidienne** : chaque nuit à 02:30 (heure du serveur), Adekio écrit `adekio-backup-<date>.zip` dans
+`<dossier de données>\backups` : la **base** (lue table par table à travers le programme, donc restaurable dans un autre
+moteur), la clé **`secret.key`** (**sans elle, les identifiants enregistrés sont indéchiffrables**), le fichier de
+configuration, les **mesures**, flux et journaux (`tsdb\`). Les 7 dernières sont gardées ; pas de sauvegarde si le disque
+n'a pas assez de place (512 Mio toujours laissés libres). Réglages : section `backup` de la configuration (`enabled`,
+`dir`, `time`, `keep`, `no_data`). **Paramètres > Santé de la plateforme**, carte *Sauvegardes* : dernière et prochaine
+sauvegarde, fichiers gardés, *Sauvegarder maintenant* ; un échec s'affiche en tête de la page. Pas de téléchargement
+depuis la console (les sauvegardes contiennent la clé secrète) : **copiez-les chaque jour sur une autre machine** et
+protégez-les comme le serveur.
 
 | | Dossier de données | Configuration |
 |---|---|---|
 | Windows | `C:\ProgramData\Adekio` | `C:\ProgramData\Adekio\config.yaml` |
 | Linux | `/var/lib/adekio` | `/etc/adekio/config.yaml` |
-| Docker | volume `adekio-data` | variables d'environnement |
+| Docker | volume `adekio-data` (`/data`) | variables d'environnement |
+
+**À la main** : `adekio backup --config <configuration> [--out fichier] [--no-data]` (Linux : `sudo -u adekio` ; Docker :
+`docker compose run --rm adekio backup --out /data/backups/manuelle.zip`). Serveur démarré, il garde les mesures
+ouvertes : la commande ne sauvegarde alors que la base, la clé et la configuration (et le dit). SQL Server : sans
+`ALLOW_SNAPSHOT_ISOLATION ON`, les tables sont lues l'une après l'autre (signalé). `pg_dump` / `BACKUP DATABASE` restent
+possibles, avec le dossier de données.
+
+**Restaurer** : arrêtez le service, puis `adekio restore --config <configuration> --force <fichier>`, puis redémarrez.
+Une sauvegarde d'une version **plus ancienne** se restaure, puis la base est mise à jour comme lors d'une mise à jour.
+Une sauvegarde d'une version **plus récente** se restaure si sa base n'a fait que gagner des tables et des colonnes
+depuis la version installée : elles sont laissées de côté et listées à la fin ; sinon la commande refuse et nomme la
+version à utiliser. `--force` est exigé si la
+base contient déjà une installation (tables supprimées puis recréées) ; la clé et les mesures en place sont renommées
+`*.before-restore-<date>`. La configuration n'est pas restaurée (elle est dans la sauvegarde, sous `config/`). Nouvelle
+machine : installer la même version (ou une plus récente), arrêter le service, restaurer. Changer de moteur : indiquer la nouvelle base dans la
+configuration, puis restaurer.
 
 ### 8.2 Mettre à jour
 
@@ -1407,6 +1445,13 @@ retirez-lui la ligne *Configurations réseau* si ce n'est pas voulu.
 | Globe lent ou absent | normal sans carte graphique (mode éco) ; Paramètres > Apparence > *Page d'accueil* |
 | Graphiques avec des trous, alertes en retard | Paramètres > Santé de la plateforme (§ 8.5) : moteur en retard, places de sondage prises, base ou disque lents |
 | Collecteur « Jamais connecté » | sur la machine du collecteur : journal (`journalctl -u adekio-collector`, ou `C:\ProgramData\Adekio Collector\logs`) ; adresse du serveur, certificat, jeton |
+
+**Paquet de diagnostic** (à joindre à toute demande d'aide) : Paramètres > Santé de la plateforme > *Paquet de
+diagnostic*, ou `adekio support --config <config.yaml> [--days 7] [--out <fichier.zip>]` (même serveur arrêté, aussi sur
+un collecteur). Un zip avec les versions, la configuration et les journaux récents (mots de passe et jetons masqués), le
+résumé de la base, les éléments en erreur, les collecteurs et les dernières découvertes ; jamais `secret.key` ni les
+identifiants enregistrés. Il nomme vos éléments et adresses : le relire avant de l'envoyer. Le téléchargement depuis
+l'interface est inscrit au journal d'audit.
 
 ### 8.4 Désinstaller
 

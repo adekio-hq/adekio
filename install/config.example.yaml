@@ -80,6 +80,20 @@ monitoring:
   # Events > Reception); empty: every interface.
   events_address: ""
 
+# Daily backup made by the server (zip: database, secret key, this file, metrics, flows and
+# logs). Restore with `adekio restore <file>`, server stopped. Copy the backups to another machine:
+# they hold the secret key, keep them as safe as the server itself.
+backup:
+  enabled: true
+  # Default: <data_dir>/backups
+  dir: ""
+  # Server time zone, HH:MM.
+  time: "02:30"
+  # Number of backups kept in dir (the oldest are deleted).
+  keep: 7
+  # true: database, secret key and configuration only (no metrics, flows, logs).
+  no_data: false
+
 # Remote collector only (`adekio collector`): the server ignores this section. Create the
 # collector in Settings > Collectors of the server to get its token.
 collector:
