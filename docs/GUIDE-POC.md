@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.5.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.5.1_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.5.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.5.1_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.5.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.5.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.5.0
+ADEKIO_VERSION=1.5.1
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -426,8 +426,8 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
   Exemple : un rôle *Découverte* (consulter + gérer la découverte) lance les découvertes de son entité sans pouvoir
   créer ni modifier d'identifiant. *Dupliquer* part d'un rôle existant.
 - **Annuaires** : *Nouvel annuaire* > *Annuaire LDAP / Active Directory* (préréglage AD : serveur `ldaps://dc01…`,
-  compte de service, base de recherche) ou *Fournisseur OpenID Connect* (Entra ID, Keycloak). Les droits viennent des
-  **groupes** (onglet *Groupes*, ci-dessus) liés à l'annuaire ; la fiche de l'annuaire les liste. Bouton **Tester** pour
+  compte de service : nom distinctif, `compte@domaine` ou `DOMAINE\compte`, base de recherche) ou *Fournisseur OpenID
+  Connect* (Entra ID, Keycloak). Les droits viennent des **groupes** (onglet *Groupes*, ci-dessus) liés à l'annuaire ; la fiche de l'annuaire les liste. Bouton **Tester** pour
   voir les groupes lus et les groupes Adekio obtenus. Les comptes AD sont créés à leur première connexion. Gardez le
   compte local `admin` comme secours. Okta : préréglage *Okta* (émetteur `https://<organisation>.okta.com/oauth2/default`,
   portée `groups`). Un groupe lié au groupe d'annuaire `*` prend **tous** les comptes de l'annuaire (profil par
@@ -440,7 +440,9 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
   incorrect » (rien n'indique que son mot de passe est bon).
   **Synchronisation** (annuaire LDAP, réglage *Synchronisation des comptes* : toutes les 1, 4, 12 ou 24 heures, ou
   bouton **Synchroniser**) : chaque compte venu de l'annuaire est relu avec le compte de service. Un compte que l'annuaire
-  ne connaît plus (supprimé, désactivé : le filtre AD livré écarte les comptes désactivés, ou sorti de la base) est
+  ne connaît plus (supprimé, désactivé : le filtre AD livré écarte les comptes désactivés ; un filtre saisi à la main
+  doit garder `(!(userAccountControl:1.2.840.113556.1.4.803:=2))`, sinon un compte désactivé reste actif ; ou sorti de la
+  base) est
   **désactivé** dans Adekio, ses sessions et ses jetons d'API prennent fin aussitôt ; il est réactivé s'il revient. Nom,
   e-mail et groupes suivent l'annuaire. Rien n'est désactivé si l'annuaire ne répond pas ou si la moitié de ses comptes
   disparaissaient d'un coup (base ou filtre modifié par erreur) : la fiche de l'annuaire affiche alors la raison. Un
@@ -831,6 +833,8 @@ durée des pannes). **Exporter (CSV)** pour Excel, **PDF** (rapport mis en page)
 (mise en page papier claire). Le **PDF** fait partie de l'édition Entreprise. L'historique commence à l'installation de la v1.0. Le temps passé en **maintenance**
 (fenêtre ou maintenance d'un élément, § 6.5) n'est compté ni comme disponible ni comme panne : une intervention
 planifiée ne dégrade pas le taux (depuis la version avec l'étape 57 ; les maintenances antérieures restent comptées).
+De même, depuis la 1.5.1, le temps où le **serveur Adekio était arrêté** (plus de 10 minutes) est « inconnu » et sort du
+taux : un élément en panne à l'arrêt n'est plus compté en panne toute la nuit.
 
 **Heures ouvrées** (édition Entreprise) : *Heures comptées* > *Heures ouvrées* : jours, de, à (une fin avant le début
 couvre la nuit), fuseau, et un **calendrier de jours fériés** (Paramètres > Notifications > Jours fériés, § 6.6) dont les
@@ -1138,7 +1142,7 @@ Profils **Windows (WinRM)** et **Linux (SSH)** (et leurs copies), en plus du pro
   le volume (« D: 96.0 % (≥ 95 %) »). « Disque le plus plein » reste disponible. Un volume peut avoir **ses propres
   seuils** (§ 6.12, « Seuils d'un volume ou d'une ligne »).
 - **Services surveillés** / **Processus surveillés** : un nom par ligne (Windows : nom du service, W3SVC, et de
-  l'exécutable, w3wp.exe ; Linux : unité systemd et nom de la commande). Mesures « Services arrêtés » et « Processus
+  l'exécutable, w3wp.exe ou w3wp ; Linux : unité systemd et nom de la commande). Mesures « Services arrêtés » et « Processus
   absents » (critique à 1 par défaut) : l'alerte nomme ceux qui manquent.
 - **Erreurs du journal** : erreurs (ou avertissements et erreurs) depuis le sondage précédent ; Windows : journal
   (System par défaut, Application, Directory Service…) et source facultative ; Linux : journal systemd, le compte doit
