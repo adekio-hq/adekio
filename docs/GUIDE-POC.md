@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.5.1_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.5.2_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.5.1_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.5.2_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.5.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.5.2_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.5.1
+ADEKIO_VERSION=1.5.2
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -673,7 +673,9 @@ en désigne jusqu'à 5 (le commutateur, le routeur ou le pare-feu placés devant
 LLDP/CDP sont proposés) ; sans parent choisi, une machine virtuelle dépend de son hôte (relation « s'exécute sur »).
 Quand **tous** les parents d'un élément sont en panne, il passe en **inconnu** avec la mention « Injoignable : *parent*
 est en panne » : pas d'alerte ni de notification pour lui, seulement pour le parent, et la période est exclue des
-rapports de disponibilité. Pour un site entier : sélectionner ses éléments dans l'inventaire, *Actions* > *Choisir
+rapports de disponibilité. Exception : si un autre capteur de l'élément, sur la même adresse et sondé du même endroit
+(serveur ou même collecteur), répond encore, l'élément n'est pas coupé du réseau et sa panne alerte (agent SNMP
+arrêté alors que le ping répond). Pour un site entier : sélectionner ses éléments dans l'inventaire, *Actions* > *Choisir
 les parents (alertes en cascade)*. Démonstration : couper un commutateur qui a des parents choisis → une seule
 alerte, celle du commutateur.
 
@@ -1050,7 +1052,7 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
   les seuils d'avertissement et d'erreur, et des **limites dans l'autre sens** : un plancher pour des seuils hauts (alerte
   si un débit tombe sous 1 Mbit/s alors que le profil n'alerte qu'au-dessus de 900), un plafond pour des seuils bas.
   **Réglages du capteur** : une **priorité** de 1 à 5 étoiles (tri « Priorité » de la console des capteurs), les
-  **échecs avant erreur** (3 sondages en échec d'affilée par défaut), les **confirmations** d'un dépassement de seuil
+  **échecs avant erreur** (3 sondages en échec d'affilée par défaut, 1 pour un heartbeat), les **confirmations** d'un dépassement de seuil
   (2 par défaut, 1 : tout de suite), un **commentaire** affiché sous le nom du capteur, et les **réglages du protocole**
   propres au capteur (port, délai, texte attendu, vérification du certificat, services et processus surveillés…). Un
   champ vide garde la valeur du profil. Ce qui s'exécute (script, requête SQL, en-têtes et corps d'une requête REST,
