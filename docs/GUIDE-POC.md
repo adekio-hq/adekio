@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.5.2_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.6.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.5.2_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.6.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.5.2_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.6.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.5.2
+ADEKIO_VERSION=1.6.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -347,15 +347,17 @@ sans proxy, l'en-tête serait falsifiable. *Paramètres > Santé* affiche l'adre
    logo (SVG, PNG, WebP ou JPEG, 256 Kio au plus). Elle s'applique aussitôt à tous, y compris sur la page de connexion :
    c'est le meilleur effet d'entrée pour une démonstration.
 
-3. **Licence** (Paramètres > **Licence**). Sans licence, Adekio est en **édition Community** : inventaire et
-   supervision **sans limite d'éléments**. Une licence **Entreprise** ajoute les filiales (administration déléguée,
-   quotas, relève des collecteurs, § 4.4 et § 6.9), les rapports avancés (envois planifiés, PDF, classement Top N), Jira
-   Service Management, l'astreinte et la page de statut (widget *Statut des services*) ; ces fonctions portent la mention
-   **Entreprise** dans l'interface. Le palier d'une licence (nombre d'éléments supervisés) n'arrête jamais la
-   supervision : un dépassement est seulement signalé sur la page Licence. Licence expirée (après la période de grâce)
-   ou retirée : retour à l'édition Community, la supervision continue. Pour essayer les fonctions Entreprise :
+3. **Licence** (Paramètres > **Licence**). Sans licence, Adekio est en **édition Gratuite** : inventaire illimité,
+   **100 éléments supervisés** au plus, toutes les fonctions sauf celles d'Entreprise (le 101e élément est refusé ; au
+   retour en Gratuite, les éléments activés après les 100 premiers sont suspendus, configuration gardée). Une licence
+   **Pro** lève la limite (palier) et ouvre le support ; une licence **Entreprise** ajoute les filiales (administration
+   déléguée, quotas, relève des collecteurs, § 4.4 et § 6.9), Jira Service Management et la page de statut (widget
+   *Statut des services*) ; ces fonctions portent la mention **Entreprise** dans l'interface. Le palier d'une licence
+   (nombre d'éléments supervisés) n'arrête jamais la supervision : un dépassement est seulement signalé sur la page
+   Licence. Licence expirée (après la période de grâce) ou retirée : retour à l'édition Gratuite. Pour superviser plus
+   de 100 éléments ou essayer les fonctions Entreprise pendant le PoC :
    - copiez l'**identifiant de l'installation** affiché sur la page ;
-   - demandez une licence d'essai sur https://adekio.fr/contact (ou à contact@adekio.fr) en indiquant cet identifiant :
+   - demandez une licence sur https://adekio.fr/contact (ou à contact@adekio.fr) en indiquant cet identifiant :
      la licence est liée à ce serveur ;
    - collez le jeton reçu (`eyJ…`) dans *Installer une licence*. Vérification hors ligne, sans redémarrage.
 
@@ -552,7 +554,7 @@ précédé d'une apostrophe dans les exports (Excel ne l'exécute pas comme une 
    modèle, n° de série, voisins LLDP/CDP). Idéal pour valider les ACL SNMP avant de balayer.
 3. *Nouvelle tâche* > **SNMP (plages d'adresses)** : plages (`10.0.0.0/24`, `10.0.1.10-10.0.1.40`), identifiants
    (essayés dans l'ordre), entité et lieu par défaut, fréquence (à la demande, ou toutes les heures, 6 h, 12 h, 24 h,
-   7 jours), et **Superviser les équipements trouvés** (dans la limite du quota de leur entité, en édition Entreprise).
+   7 jours), et **Superviser les équipements trouvés** (dans la limite de l'édition Gratuite et du quota de leur entité, en édition Entreprise).
 4. **Lancer**, suivre la progression, puis *Voir le résultat* : créés, mis à jour, doublons évités, liaisons
    (les voisins LLDP/CDP deviennent des relations « connecté à », visibles dans le graphe des relations de la fiche).
 
@@ -658,14 +660,15 @@ Un élément passe en **critique** après 3 sondages consécutifs sans réponse 
 être franchi 2 fois de suite : pas de fausse alerte sur un paquet perdu.
 
 Les graphiques apparaissent dans l'onglet (1 h à 1 an). La découverte peut activer la supervision d'elle-même
-(§ 5.3). Supervision et inventaire sont sans limite ; le palier d'une licence Entreprise compte les éléments supervisés.
+(§ 5.3). L'inventaire est illimité ; la limite de l'édition Gratuite (100) et le palier d'une licence comptent les
+éléments supervisés.
 
 **Plusieurs capteurs sur un même élément** : sous la configuration, la carte **Capteurs** liste le capteur principal
 (le profil choisi ci-dessus) et *Ajouter un capteur* en ajoute d'autres, chacun avec son profil, son adresse, son
 intervalle et son point de sondage : par exemple un serveur web supervisé en ping (principal), en *Port TCP* sur 8443
 et en *Site web* sur `https://intranet.poc.local/health`. L'état de l'élément est le **pire de ses capteurs** ; son
 alerte unique nomme le capteur en cause (« Portail : connection refused ») et suit le capteur qui l'explique. Un
-capteur se met en pause ou se supprime sans toucher aux autres ; l'élément ne compte **qu'une fois** (palier d'une licence Entreprise)
+capteur se met en pause ou se supprime sans toucher aux autres ; l'élément ne compte **qu'une fois** (limite de l'édition Gratuite, palier d'une licence)
 (20 capteurs supplémentaires au plus). Les profils « agent » (Telegraf) ne servent qu'au capteur principal.
 
 **Alertes en cascade** : la carte **Dépendances** indique par quels éléments on atteint celui-ci. *Choisir les parents*
@@ -813,14 +816,14 @@ Une panne de site (des centaines d'alertes) donne 2 ou 3 messages récapitulatif
 une panne du relais SMTP ne perd rien. Un envoi en échec est retenté après 10 s, 1 min, 5 min et 15 min, puis toutes
 les 30 minutes pendant 24 heures ; un bandeau d'*Historique* signale les messages en attente et la dernière erreur.
 
-**Jira Service Management** (édition Entreprise ; sans licence, les envois échouent avec un message dans
+**Jira Service Management** (édition Entreprise ; sans licence Entreprise, les envois échouent avec un message dans
 *Historique*) : dans JSM, *Operations > Integrations* > ajoutez une intégration **API** et copiez sa clé.
 Dans Adekio, *Nouveau canal* > *Webhook*, format **Jira Service Management (alertes)**, adresse
 `https://api.atlassian.com/jsm/ops/integration` (proposée), **Clé d'API** = la clé copiée. Chaque alerte Adekio devient
 une alerte JSM (priorité P1 si critique, P3 sinon), prise en charge quand elle l'est dans Adekio et fermée à sa
 résolution ; *Tester* crée puis referme une alerte « adekio-test ».
 
-**Astreinte** (édition Entreprise ; onglet *Astreinte*) : un planning fait tourner ses membres chaque semaine (jour et heure de relève) ou
+**Astreinte** (onglet *Astreinte*) : un planning fait tourner ses membres chaque semaine (jour et heure de relève) ou
 chaque jour, dans un fuseau horaire ; les changements d'heure sont suivis. *Remplacements* : une autre personne pour
 une période (le dernier ajouté l'emporte). Le planning montre qui est d'astreinte et les prochaines relèves, et
 s'exporte en **iCal** (agenda Outlook ou téléphone). Dans un canal e-mail, *Personne d'astreinte* = ce planning : chaque
@@ -832,19 +835,19 @@ seconde règle avec un délai vers un autre canal (responsable).
 Menu **Rapports** : disponibilité des éléments supervisés du périmètre sur le mois en cours, le mois dernier, 7 ou 30
 jours, ou un mois des douze derniers ; par site, entité ou classe, puis élément par élément (indisponibilité, nombre et
 durée des pannes). **Exporter (CSV)** pour Excel, **PDF** (rapport mis en page), **Imprimer** pour une revue de service
-(mise en page papier claire). Le **PDF** fait partie de l'édition Entreprise. L'historique commence à l'installation de la v1.0. Le temps passé en **maintenance**
+(mise en page papier claire). L'historique commence à l'installation de la v1.0. Le temps passé en **maintenance**
 (fenêtre ou maintenance d'un élément, § 6.5) n'est compté ni comme disponible ni comme panne : une intervention
 planifiée ne dégrade pas le taux (depuis la version avec l'étape 57 ; les maintenances antérieures restent comptées).
 De même, depuis la 1.5.1, le temps où le **serveur Adekio était arrêté** (plus de 10 minutes) est « inconnu » et sort du
 taux : un élément en panne à l'arrêt n'est plus compté en panne toute la nuit.
 
-**Heures ouvrées** (édition Entreprise) : *Heures comptées* > *Heures ouvrées* : jours, de, à (une fin avant le début
+**Heures ouvrées** : *Heures comptées* > *Heures ouvrées* : jours, de, à (une fin avant le début
 couvre la nuit), fuseau, et un **calendrier de jours fériés** (Paramètres > Notifications > Jours fériés, § 6.6) dont les
 jours comptent comme des dimanches. Seul le temps passé dans ces plages compte : une panne la nuit ou le week-end
 n'entame pas la disponibilité, et une panne commencée la veille ne compte qu'à partir de l'ouverture. Le réglage reste
 dans l'adresse de la page (à mettre en favori), passe dans le **PDF** et se règle aussi par envoi planifié.
 
-**Objectifs de service** (onglet du même nom, édition Entreprise ; droit *Rapports : écriture* sur l'entité) :
+**Objectifs de service** (onglet du même nom ; droit *Rapports : écriture* sur l'entité) :
 *Nouvel objectif* > nom, entité, filtre facultatif (classe, lieu, étiquette), **cible** (99,9 %…), **période glissante**
 (les 7, 30 ou 90 derniers jours, aujourd'hui compris), fuseau, heures ouvrées facultatives. Le **budget
 d'indisponibilité** est le temps de panne que la cible autorise sur le temps mesuré (99,9 % sur 30 jours : 43 min par
@@ -856,13 +859,13 @@ voit). Les chiffres couvrent toute l'entité de l'objectif, comme un rapport pla
 l'événement **Objectif de service menacé ou manqué** (§ 6.6) prévient au passage d'un état au suivant (vérification
 toutes les heures).
 
-**Envois planifiés** (édition Entreprise ; en bas de la page, administrateurs de la supervision) : *Nouvel envoi* > nom, entité (le rapport
+**Envois planifiés** (en bas de la page, administrateurs de la supervision) : *Nouvel envoi* > nom, entité (le rapport
 ne contient que ses éléments et ceux de ses sous-entités), chaque semaine (jour, heure) ou chaque mois (jour, heure),
 fuseau, pièces jointes PDF et/ou CSV, langue, destinataires. Le rapport de la semaine (lundi → dimanche) ou du mois
 écoulé part à l'heure dite par le serveur de messagerie de Paramètres > Notifications ; *Envoyer maintenant* pour
 essayer. L'état du dernier envoi et la date du prochain s'affichent sur la ligne.
 
-**Classement (Top N)** (édition Entreprise ; même page, même période) : choisissez une **mesure** (`cpu.load`, `disk.used_pct`, `if.in_bps`…,
+**Classement (Top N)** (même page, même période) : choisissez une **mesure** (`cpu.load`, `disk.used_pct`, `if.in_bps`…,
 proposées d'après les profils) : chaque série des éléments supervisés du périmètre, instances comprises (un volume, une
 interface, un capteur), est classée par **95e percentile**, moyenne ou maximum des moyennes sur 5 minutes (1 heure
 au-delà de 35 jours), avec sa **tendance par jour**. Avec un **seuil** (100 pour un disque), la colonne *Jours avant le

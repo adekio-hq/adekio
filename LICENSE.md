@@ -11,19 +11,24 @@ La présente licence régit l'utilisation du logiciel Adekio : programmes exécu
 d'installation et documentation distribués par l'Éditeur (ci-après « le Logiciel »). Télécharger, installer ou utiliser
 le Logiciel vaut acceptation de la présente licence.
 
-## 2. Droit d'utilisation gratuit
+## 2. Droit d'utilisation gratuit (édition Gratuite)
 
 L'Éditeur concède à toute personne physique ou morale (ci-après « l'Utilisateur ») un droit non exclusif, non
-cessible, gratuit et mondial d'installer et d'utiliser le Logiciel dans son édition Community, pour la durée de
-protection des droits d'auteur, sur autant de serveurs que nécessaire et sans limite du nombre d'éléments inventoriés ou
-supervisés, pour ses propres besoins ou pour administrer les systèmes de ses clients.
+cessible, gratuit et mondial d'installer et d'utiliser le Logiciel dans son édition Gratuite, pour la durée de
+protection des droits d'auteur, pour superviser au plus **cent (100) éléments** (équipements dont la supervision est
+activée), sans limite du nombre d'éléments inventoriés, pour ses propres besoins ou pour administrer les systèmes de ses
+clients. Un même Utilisateur ne peut pas répartir ses éléments entre plusieurs installations gratuites pour dépasser
+cette limite.
 
-## 3. Fonctions Entreprise
+## 3. Éditions Pro et Entreprise
 
-Certaines fonctions, signalées comme « Entreprise » dans le Logiciel, ne s'activent qu'avec une clé de licence fournie
-par l'Éditeur dans le cadre d'un abonnement payant, selon les conditions convenues lors de sa souscription. Il est
-interdit de contourner, désactiver ou modifier le mécanisme de licence, ou d'utiliser les fonctions Entreprise sans clé
-valide.
+Au-delà de cent éléments supervisés, et pour les fonctions signalées comme « Entreprise » dans le Logiciel,
+l'Utilisateur doit disposer d'une clé de licence de l'édition Pro ou Entreprise fournie par l'Éditeur dans le cadre d'un
+abonnement payant, selon les conditions convenues lors de sa souscription. Il est interdit de contourner, désactiver ou
+modifier le mécanisme de licence, ou d'utiliser le Logiciel au-delà de ce que permet sa licence.
+
+La présente licence s'applique aux versions du Logiciel publiées à partir de la version 1.6 ; chaque version antérieure
+reste régie par la licence fournie avec elle.
 
 ## 4. Restrictions
 
@@ -85,14 +90,19 @@ hereinafter "the Publisher". Contact: contact@adekio.fr.
 scripts and documentation distributed by the Publisher ("the Software"). Downloading, installing or using the Software
 means accepting this licence.
 
-**2. Free right of use.** The Publisher grants any natural or legal person ("the User") a non-exclusive,
-non-transferable, free and worldwide right to install and use the Community edition of the Software, for the term of
-copyright protection, on as many servers as needed and with no limit on the number of items inventoried or monitored,
-for its own needs or to administer the systems of its customers.
+**2. Free right of use (Free edition).** The Publisher grants any natural or legal person ("the User") a
+non-exclusive, non-transferable, free and worldwide right to install and use the Free edition of the Software, for the
+term of copyright protection, to monitor at most **one hundred (100) items** (devices with monitoring turned on), with no
+limit on the number of items inventoried, for its own needs or to administer the systems of its customers. A User may
+not spread its items over several free installations to exceed this limit.
 
-**3. Enterprise functions.** Some functions, marked "Enterprise" in the Software, are only enabled by a licence key
-provided by the Publisher under a paid subscription, on the terms agreed when subscribing. Circumventing, disabling or
-modifying the licence mechanism, or using the Enterprise functions without a valid key, is prohibited.
+**3. Pro and Enterprise editions.** Beyond one hundred monitored items, and for the functions marked "Enterprise" in the
+Software, the User must hold a licence key of the Pro or Enterprise edition provided by the Publisher under a paid
+subscription, on the terms agreed when subscribing. Circumventing, disabling or modifying the licence mechanism, or using
+the Software beyond what its licence allows, is prohibited.
+
+This licence applies to the versions of the Software released from version 1.6 onwards; each earlier version remains
+governed by the licence provided with it.
 
 **4. Restrictions.** Unless the Publisher agrees in writing, the User may not: sell, rent, sublicense or distribute
 the Software to third parties, or offer it for download (copies for its own installations and backups are allowed);

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>IT inventory and network monitoring, on your own servers.</strong><br>
-  One program for your CMDB, your monitoring and your wall screens. Free, with no limit on monitored items.
+  One program for your CMDB, your monitoring and your wall screens. Free up to 100 monitored items.
 </p>
 
 <p align="center">
@@ -111,18 +111,19 @@ Internet access: maps and the globe then use the data embedded in the program.
 
 ## Editions
 
-| | Community | Enterprise |
-|---|---|---|
-| **Price** | Free | Annual subscription, by tier of monitored items |
-| **Monitored items** | Unlimited | Unlimited (the tier is never enforced) |
-| **Inventory, discovery, monitoring, alerts, screens, SSO** | ✓ | ✓ |
-| **Subsidiaries:** delegated administration, quotas, redundant collectors | | ✓ |
-| **Advanced reports:** scheduled e-mails, PDF, Top N, 95th percentile, forecasts | | ✓ |
-| **On-call rotations, Jira Service Management, public status page** | | ✓ |
-| **Support** | Optional | E-mail support, maintenance releases |
+| | Free | Pro | Enterprise |
+|---|---|---|---|
+| **Price** | Free | Annual subscription, by tier of monitored items | Annual subscription, by tier of monitored items |
+| **Monitored items** | Up to 100 | By tier (never enforced) | By tier (never enforced) |
+| **Inventory** | Unlimited | Unlimited | Unlimited |
+| **Discovery, every sensor, alerts, on-call, screens, SSO** | ✓ | ✓ | ✓ |
+| **Reports:** scheduled e-mails, PDF, Top N, 95th percentile, forecasts, service objectives | ✓ | ✓ | ✓ |
+| **Subsidiaries:** delegated administration, quotas, redundant collectors | | | ✓ |
+| **Jira Service Management, public status page** | | | ✓ |
+| **Support** | Community | E-mail, 1 business day | Priority, maintenance releases |
 
-The Enterprise functions ship in the same program: install the licence key from the interface and they turn on,
-without reinstalling. See [pricing](https://adekio.fr/tarifs) or [ask for a trial](https://adekio.fr/contact).
+Pro and Enterprise ship in the same program: install the licence key from the interface and they turn on, without
+reinstalling. See [pricing](https://adekio.fr/tarifs) or [ask for a quote](https://adekio.fr/contact).
 
 ## Verify a download
 
@@ -145,8 +146,8 @@ Key fingerprint: `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`
 
 ## Licence
 
-Adekio is free to use under the [Adekio licence](LICENSE.md). It is not open source: the program is distributed in
-binary form only. The Enterprise functions require a subscription.
+Adekio is free to use up to 100 monitored items under the [Adekio licence](LICENSE.md). It is not open source: the
+program is distributed in binary form only. More items and the Enterprise functions require a subscription.
 
 <br>
 

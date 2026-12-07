@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Inventaire informatique et supervision réseau, sur vos serveurs.</strong><br>
-  Un seul programme pour votre CMDB, votre supervision et vos écrans muraux. Gratuit, sans limite d'éléments supervisés.
+  Un seul programme pour votre CMDB, votre supervision et vos écrans muraux. Gratuit jusqu'à 100 éléments supervisés.
 </p>
 
 <p align="center">
@@ -111,18 +111,19 @@ fonctionne sans accès à Internet : les cartes et le globe utilisent alors les 
 
 ## Éditions
 
-| | Community | Entreprise |
-|---|---|---|
-| **Prix** | Gratuite | Abonnement annuel, par palier d'éléments supervisés |
-| **Éléments supervisés** | Illimités | Illimités (le palier ne bloque jamais) |
-| **Inventaire, découverte, supervision, alertes, écrans, SSO** | ✓ | ✓ |
-| **Filiales :** administration déléguée, quotas, collecteurs redondants | | ✓ |
-| **Rapports avancés :** envois planifiés, PDF, Top N, 95e centile, prévisions | | ✓ |
-| **Astreinte, Jira Service Management, page de statut publique** | | ✓ |
-| **Support** | En option | Support par e-mail, versions de maintenance |
+| | Gratuite | Pro | Entreprise |
+|---|---|---|---|
+| **Prix** | Gratuite | Abonnement annuel, par palier d'éléments supervisés | Abonnement annuel, par palier d'éléments supervisés |
+| **Éléments supervisés** | Jusqu'à 100 | Selon le palier (jamais bloquant) | Selon le palier (jamais bloquant) |
+| **Inventaire** | Illimité | Illimité | Illimité |
+| **Découverte, tous les capteurs, alertes, astreinte, écrans, SSO** | ✓ | ✓ | ✓ |
+| **Rapports :** envois planifiés, PDF, Top N, 95e centile, prévisions, objectifs de service | ✓ | ✓ | ✓ |
+| **Filiales :** administration déléguée, quotas, collecteurs redondants | | | ✓ |
+| **Jira Service Management, page de statut publique** | | | ✓ |
+| **Support** | Communauté | E-mail, 1 jour ouvré | Prioritaire, versions de maintenance |
 
-Les fonctions Entreprise sont dans le même programme : installez la clé de licence depuis l'interface et elles
-s'activent, sans réinstallation. Voir les [tarifs](https://adekio.fr/tarifs) ou [demander un essai](https://adekio.fr/contact).
+Pro et Entreprise sont dans le même programme : installez la clé de licence depuis l'interface et elles s'activent,
+sans réinstallation. Voir les [tarifs](https://adekio.fr/tarifs) ou [demander un devis](https://adekio.fr/contact).
 
 ## Vérifier un téléchargement
 
@@ -145,8 +146,9 @@ Empreinte de la clé : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`
 
 ## Licence
 
-Adekio est gratuit selon la [licence Adekio](LICENSE.md). Ce n'est pas un logiciel libre : le programme est distribué
-sous forme exécutable uniquement. Les fonctions Entreprise demandent un abonnement.
+Adekio est gratuit jusqu'à 100 éléments supervisés selon la [licence Adekio](LICENSE.md). Ce n'est pas un logiciel
+libre : le programme est distribué sous forme exécutable uniquement. Davantage d'éléments et les fonctions Entreprise
+demandent un abonnement.
 
 <br>
 
