@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.6.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.6.1_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.6.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.6.1_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.6.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.6.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.6.0
+ADEKIO_VERSION=1.6.1
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -735,7 +735,9 @@ installé a le droit d'utiliser ces ports ; sous Windows, ouvrir les ports UDP d
 reçoivent aussi* : chaque collecteur distant écoute les mêmes ports et transmet les événements de son réseau ; ils ne sont
 rattachés qu'aux éléments de l'entité du collecteur (et de ses sous-entités). Un trap SNMPv1 est rattaché à l'adresse qui
 l'envoie (le champ *agent-addr*, choisi par l'émetteur, est ignoré). L'onglet indique l'état d'écoute (un port tenu par un
-autre programme y est signalé) et les compteurs.
+autre programme y est signalé) et les compteurs. Un collecteur le note dans son journal (« address already in use »).
+Sous Ubuntu / Debian, le paquet `snmptrapd` tient le port 162 par un socket systemd :
+`sudo systemctl disable --now snmptrapd.socket snmptrapd`.
 
 L'onglet **Journal** liste les événements des éléments visibles (filtres : type, gravité, texte ; une source sans
 élément connu n'est visible que des administrateurs). L'onglet **Règles** les transforme : la première règle qui
@@ -1373,7 +1375,9 @@ protégez-les comme le serveur.
 | Docker | volume `adekio-data` (`/data`) | variables d'environnement |
 
 **À la main** : `adekio backup --config <configuration> [--out fichier] [--no-data]` (Linux : `sudo -u adekio` ; Docker :
-`docker compose run --rm adekio backup --out /data/backups/manuelle.zip`). Serveur démarré, il garde les mesures
+`docker compose run --rm adekio backup --out /data/backups/manuelle.zip`). Sans `--out`, le fichier
+`adekio-manual-<date>.zip` va dans le dossier des sauvegardes (`backup.dir`), hors de la rétention des sauvegardes
+quotidiennes (à supprimer soi-même). Serveur démarré, il garde les mesures
 ouvertes : la commande ne sauvegarde alors que la base, la clé et la configuration (et le dit). SQL Server : sans
 `ALLOW_SNAPSHOT_ISOLATION ON`, les tables sont lues l'une après l'autre (signalé). `pg_dump` / `BACKUP DATABASE` restent
 possibles, avec le dossier de données.
