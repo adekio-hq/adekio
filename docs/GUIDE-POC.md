@@ -80,7 +80,7 @@ d'un flux sortant vers le serveur (TCP 8080).
 | Adekio → contrôleurs de domaine (WinRM en Kerberos, facultatif) | sortant | TCP 88 |
 | Adekio → serveurs RADIUS (capteur RADIUS, facultatif) | sortant | UDP 1812 |
 | Adekio → serveurs DHCP (capteur DHCP, facultatif), réponse reçue sur le port client | sortant, puis entrant | UDP 67, puis UDP 68 |
-| Adekio → vCenter, AWS, Azure, contrôleurs Redfish | sortant | TCP 443 (8006 pour Proxmox, 9419 pour Veeam) |
+| Adekio → vCenter, AWS, Azure, Intune (Microsoft Graph), contrôleurs Redfish | sortant | TCP 443 (8006 pour Proxmox, 9419 pour Veeam) |
 | Équipements → Adekio : traps, syslog, NetFlow / IPFIX, sFlow (facultatif) | entrant | UDP 162, 514, 2055, 6343 |
 | Adekio → `api.github.com`, `github.com` : mise à jour depuis la console (facultatif) | sortant | TCP 443 |
 | Adekio → recherche d'adresse : `data.geopf.fr` (IGN), `photon.komoot.io` (facultatif) | sortant | TCP 443 (proxy : `HTTPS_PROXY`) |
@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.6.1_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.7.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.6.1_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.7.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.6.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.7.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.6.1
+ADEKIO_VERSION=1.7.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -324,7 +324,7 @@ server:
 | Docker | dossier `./tls` monté en lecture (`- ./tls:/tls:ro` dans `volumes`), fichiers lisibles par l'utilisateur du conteneur (`chmod 644`), et `ADEKIO_SERVER_TLS_CERT_FILE: /tls/cert.pem`, `ADEKIO_SERVER_TLS_KEY_FILE: /tls/key.pem` dans `environment` | `docker compose up -d` |
 
 L'adresse devient `https://adekio.poc.local:8080`. Avec un certificat auto-signé, le navigateur avertit la première
-fois ; les agents et collecteurs doivent recevoir ce certificat (voir sections 5.5 et 6.9). Un proxy inverse
+fois ; les agents et collecteurs doivent recevoir ce certificat (voir sections 5.8 et 6.9). Un proxy inverse
 (IIS, nginx) peut aussi porter HTTPS devant Adekio : déclarez-le alors dans `server.trusted_proxies` (adresses ou
 réseaux séparés par des virgules, `ADEKIO_SERVER_TRUSTED_PROXIES`), sinon tous les clients semblent venir du proxy
 (limite des tentatives de connexion commune, journal d'audit, réseaux autorisés des liens publics d'écrans). Adekio lit
@@ -363,6 +363,8 @@ sans proxy, l'en-tête serait falsifiable. *Paramètres > Santé* affiche l'adre
 
 4. **Langue et thème** : Paramètres > **Apparence** (français / anglais / espagnol, clair / sombre, page d'accueil
    globe ou carte) ; le thème se bascule aussi depuis l'en-tête. Les préférences suivent le compte d'un poste à l'autre.
+   Les pages se mettent à jour seules toutes les 30 s (*Actualisation automatique* : 30 s, 1 min, 5 min ou désactivée ;
+   pas pendant une saisie ni dans une fenêtre ouverte) ; le bouton ⟳ de l'en-tête actualise tout de suite.
    Les e-mails de notification (Paramètres > Notifications > *Serveur de messagerie* > *Langue des messages*) et les
    rapports planifiés (PDF, CSV, texte) existent aussi en espagnol ; en français et en espagnol, les CSV utilisent le
    point-virgule et la virgule décimale (ouverture directe dans Excel).
@@ -507,7 +509,7 @@ central (carte, globe, alertes, écrans), filtrée pour chaque filiale par ses d
 
 ## 5. Remplir l'inventaire
 
-Cinq sources, combinables sans doublon : Adekio rapproche les éléments par n° de série, UUID, adresse MAC, FQDN, et
+Six sources, combinables sans doublon : Adekio rapproche les éléments par n° de série, UUID, adresse MAC, FQDN, et
 une valeur saisie à la main n'est jamais écrasée par une source automatique.
 
 ### 5.1 À la main
@@ -523,6 +525,15 @@ modification, par qui). *Étiqueter*, sous le nom : étiquettes libres (projet, 
 entité, état, étiquette : un groupe cliqué filtre la liste), logos des fabricants. Cases à cocher (Maj + clic pour une
 plage, « tous les résultats » jusqu'à 1 000) puis **Actions** : changer l'emplacement, l'entité ou le cycle de vie,
 ajouter ou retirer des étiquettes, activer ou désactiver la supervision, supprimer.
+
+**Corbeille** (bouton de l'inventaire) : un élément supprimé y passe avec son historique, ses relations et sa
+supervision (*Annuler*, dans le message qui suit la suppression, le remet aussitôt). Depuis la corbeille : **Restaurer**
+(l'élément revient tel qu'il était, supervision comprise) ou **Supprimer définitivement** (un élément, une sélection, ou
+*Vider la corbeille* : historique, relations, interfaces, logiciels, documents, supervision et configurations
+sauvegardées sont effacés ; un appareil retrouvé ensuite par une découverte devient un nouvel élément). Un lieu qui ne
+contient plus que des éléments de la corbeille se supprime directement (ils perdent leur emplacement) ; une entité ou
+une classe, seulement une fois ses éléments de la corbeille supprimés définitivement. Une découverte qui retrouve un
+élément de la corbeille le restaure.
 
 **Paramètres > Référentiel** : **champs personnalisés** (n° de marché, responsable métier, fin de support… pour une
 classe ou toutes ; ils apparaissent dans les formulaires, la fiche, l'import et l'export), **classes** propres au
@@ -567,16 +578,126 @@ précédé d'une apostrophe dans les exports (Excel ne l'exécute pas comme une 
 > Tâche de découverte : plages `127.0.1.0/24`, `127.0.2.0/24`, `127.0.3.0/24`, `127.0.4.0/24`, **port 1161**,
 > identifiant SNMP v2c de communauté `public`.
 
-### 5.4 Virtualisation et cloud
+### 5.4 Postes et serveurs du domaine (Active Directory)
+
+Les postes de travail n'ont en général ni SNMP ni agent, mais l'annuaire Active Directory les connaît tous. Une tâche
+**Active Directory** lit les comptes d'ordinateurs du domaine, sans rien installer sur les postes.
+
+1. **Paramètres > Supervision** > onglet **Identifiants** > *Nouvel identifiant* : *Utilisateur et mot de passe* (ou
+   *WinRM (Windows)* si un compte du domaine sert déjà à superviser les serveurs). Un simple compte d'utilisateur du
+   domaine suffit : lire les ordinateurs n'exige aucun droit particulier. Nom : `svc-adekio@exemple.local`,
+   `EXEMPLE\svc-adekio` ou nom distinctif.
+2. **Paramètres > Découverte** > *Nouvelle tâche* > **Active Directory (ordinateurs)** :
+   - *Contrôleur de domaine* : `ldaps://dc1.exemple.local` (port 636). Son certificat est souvent signé par l'autorité
+     de l'entreprise (AD CS) : collez le certificat de cette autorité (PEM) dans *Certificat de confiance*. Sans LDAPS :
+     `ldap://dc1.exemple.local` avec **Chiffrer avec STARTTLS**. Sans chiffrement du tout, le mot de passe circule en
+     clair, et un domaine qui exige la signature LDAP refuse la connexion.
+   - *Base de recherche* (facultatif) : `OU=Postes,DC=exemple,DC=local` pour ne lire qu'une unité d'organisation.
+   - *Ignorer les ordinateurs inactifs depuis* : 90 jours par défaut (machines mises au rebut mais restées dans
+     l'annuaire ; un compte jamais connecté compte depuis sa création ; 14 jours au moins, l'annuaire n'enregistrant la
+     dernière connexion que tous les 9 à 14 jours) ; les comptes désactivés sont toujours ignorés.
+   - *Chercher l'adresse IP dans le DNS* : par le serveur Adekio, ou par le collecteur qui exécute la tâche (§ 6.9)
+     quand le serveur n'interroge pas le DNS du domaine.
+3. **Tester la connexion** : ordinateurs gardés et ignorés, aperçu (classe devinée, système). Puis **Lancer**.
+
+Chaque compte d'ordinateur devient un élément : *Poste de travail* (Windows 10 / 11, macOS), *Serveur* (Windows Server,
+contrôleurs de domaine, Linux…) ou *Baie de stockage* (NetApp, Synology, QNAP…), avec son nom, son FQDN, son système, la
+description de l'annuaire et son adresse IP. Il est placé dans le lieu qui porte le nom de son unité d'organisation
+(`OU=Postes,OU=Paris` → lieu « Postes » s'il existe, sinon « Paris » : l'unité la plus proche d'abord), sinon dans le
+lieu par défaut de la tâche. Un ordinateur déjà trouvé par une autre source (un serveur découvert en SNMP, par exemple)
+est complété plutôt que créé en double : même FQDN, ou même nom quand ce nom est unique dans l'entité. Un ordinateur
+renommé dans l'annuaire garde son élément. *Superviser les serveurs trouvés (ping)* ne supervise que les serveurs :
+les postes, souvent éteints, déclencheraient des alertes chaque soir.
+
+Les terminaux mobiles (PDA, téléphones) et les équipements hors domaine ne sont pas dans l'annuaire : s'ils sont gérés
+par Intune, ajoutez une tâche Intune (§ 5.5) ; sinon, saisissez-les ou importez-les en CSV (§ 5.2).
+
+### 5.5 Appareils gérés par Intune (ordinateurs, téléphones, terminaux)
+
+Si les postes, téléphones et terminaux (PDA) sont inscrits dans Microsoft Intune, une tâche **Intune** les lit par
+Microsoft Graph : numéro de série, modèle, fabricant, système, et pour les mobiles IMEI et numéro de téléphone. Rien
+n'est installé sur les appareils, et le serveur Adekio n'a pas besoin d'atteindre leur réseau : il lui suffit de joindre
+`login.microsoftonline.com` et `graph.microsoft.com` en HTTPS (par le proxy `HTTPS_PROXY` au besoin, ou par un
+collecteur, § 6.9).
+
+1. Portail Entra ID > *Inscriptions d'applications* > *Nouvelle inscription* (« Adekio »), puis *Autorisations des API*
+   > *Ajouter une autorisation* > *Microsoft Graph* > **Autorisations d'application** >
+   `DeviceManagementManagedDevices.Read.All`, et **Accorder le consentement de l'administrateur**. *Certificats et
+   secrets* > *Nouveau secret client* : notez sa valeur (affichée une seule fois). Une application déjà créée pour la
+   découverte Azure (§ 5.7) peut servir : ajoutez-lui cette autorisation.
+2. **Paramètres > Supervision** > onglet **Identifiants** > *Nouvel identifiant* : *Microsoft Azure / Intune*, avec le
+   locataire (ID de l'annuaire), l'ID d'application (client) et le secret client.
+3. **Paramètres > Découverte** > *Nouvelle tâche* > **Microsoft Intune (appareils gérés)** :
+   - *Ignorer les appareils inactifs depuis* : 90 jours par défaut, comptés depuis la dernière synchronisation de
+     l'appareil avec Intune (appareils perdus, remplacés, mis au rebut sans être retirés) ; 0 pour les garder tous.
+   - *Inclure les appareils personnels* : désactivé par défaut (téléphones et ordinateurs personnels inscrits par leurs
+     utilisateurs).
+   - *Lieu* : Intune ne connaît pas l'emplacement des appareils ; les nouveaux sont placés dans ce lieu, un élément déjà
+     placé garde le sien.
+4. **Tester la connexion** : appareils gardés et ignorés, aperçu (classe devinée, système). Puis **Lancer**.
+
+Les téléphones et terminaux Android / iOS deviennent des *Terminaux mobiles (PDA)*, avec leur IMEI et leur numéro ; les
+ordinateurs des *Postes de travail* ou des *Ordinateurs portables* (d'après le châssis qu'Intune indique, sinon le
+modèle : Latitude, ThinkPad, EliteBook… → portable ; OptiPlex, ThinkCentre, iMac… → poste fixe) ; les Cloud PC des
+*Machines virtuelles*. Un ordinateur déjà trouvé par une tâche Active Directory (§ 5.4) ou par SNMP est **complété**,
+pas créé en double (même numéro de série, ou même nom quand ce nom est unique dans l'entité) : il gagne son numéro de
+série, son modèle et son fabricant, et passe de *Poste de travail* à *Ordinateur portable* si Intune le sait (sauf
+classe choisie à la main). Le système décrit par l'annuaire reste celui affiché. Un appareil inscrit plusieurs fois
+(réinitialisé puis réinscrit) ne compte qu'une fois : son inscription la plus récente. Ne sont pas lus : les adresses
+MAC (aléatoires en Wi-Fi, partagées par les stations d'accueil), les adresses IP et l'utilisateur principal (son nom
+figure dans la description des éléments créés). Rien n'est supervisé : postes et téléphones, souvent éteints ou hors du
+réseau, déclencheraient des alertes.
+
+### 5.6 Balayage IP (imprimantes, caméras, terminaux…)
+
+Ce qui n'a ni SNMP, ni compte dans l'annuaire, ni inscription Intune (imprimantes, caméras, téléphones IP, automates,
+bornes, badgeuses…) se trouve par un **balayage IP** : chaque adresse des plages reçoit un ping et quelques connexions
+TCP ; celles qui répondent sont reconnues d'après leurs ports ouverts, leur nom et leur page d'accueil web. Aucun
+identifiant, aucun agent.
+
+1. **Paramètres > Découverte** > *Nouvelle tâche* > **Balayage IP (tous les appareils)** :
+   - *Plages d'adresses* : comme une tâche SNMP (`10.0.0.0/24`, `10.0.1.10-40`).
+   - *Ports TCP* : 18 ports par défaut, choisis pour dire le type d'appareil : 9100, 515, 631 (imprimante), 554
+     (caméra), 5060 (téléphone IP), 102 et 502 (automate), 3389, 445, 135, 139 (Windows), 22, 23, 21, 80, 443, 8080,
+     8443. 64 au plus ; vide : ping seulement.
+   - *Envoyer un ping*, *Chercher le nom* (DNS inverse, puis NetBIOS), *Lire la page d'accueil web* (titre, serveur et
+     certificat des ports 80, 443, 8080, 8443 : le modèle exact d'une imprimante ou d'une caméra y figure souvent) :
+     activés par défaut.
+   - *Créer aussi les appareils d'un type inconnu* : désactivé par défaut (voir plus bas).
+   - *Exécutée par* : un collecteur du site (§ 6.9) plutôt que le serveur quand le site est sur un autre réseau : un
+     pare-feu entre les deux laisse rarement passer ping et ports, et seul un collecteur sur le même réseau lit
+     l'**adresse MAC** des appareils (table ARP).
+2. **Lancer**, puis *Voir le résultat* : chaque adresse qui a répondu, ce qu'elle a montré (« ping 2 ms ; TCP 80, 9100 ;
+   web 80 : HP Color LaserJet… ») et ce qu'Adekio en a fait.
+
+Un appareil reconnu devient un élément de la bonne classe (*Imprimante*, *Caméra IP*, *Téléphone IP*, *Automate industriel*,
+*Onduleur*, *Baie de stockage*, *Pare-feu*, *Borne Wi-Fi*, *Routeur*, *Commutateur*, *Serveur*, *Poste de travail*),
+avec son fabricant quand la page web le nomme. Un élément déjà connu est **complété**, pas créé en double : même adresse
+MAC, même FQDN, même nom (un poste trouvé dans Active Directory ou Intune), ou enfin même adresse IP, sauf un poste, un
+portable ou un terminal d'un autre nom (le DHCP a donné son adresse à un autre appareil). Une adresse portée par
+plusieurs éléments n'en modifie aucun (le résultat le signale).
+
+Les appareils qui ne disent pas ce qu'ils sont (téléphones et ordinateurs portables en Wi-Fi, objets connectés) ne
+sont **pas créés** par défaut : ils complètent seulement l'élément de même nom ou de même adresse. Les postes et les
+téléphones viennent mieux d'Active Directory (§ 5.4) ou d'Intune (§ 5.5), et leur adresse change au gré du DHCP.
+*Créer aussi les appareils d'un type inconnu* les crée dans la classe *Autre*, avec leurs ports ouverts et le titre
+de leur page web.
+
+*Superviser les équipements trouvés (ping)* supervise ceux qui répondent au ping, sauf les postes, portables,
+terminaux et écrans (souvent éteints). Limites : les adresses MAC **aléatoires** (Wi-Fi d'iOS, d'Android et de
+Windows) ne servent pas d'identifiant ; un appareil qui ne répond ni au ping ni sur aucun port (pare-feu du poste) reste
+invisible ; le nom donné par le DNS inverse peut être périmé.
+
+### 5.7 Virtualisation et cloud
 
 Identifiant du bon type dans **Paramètres > Supervision > Identifiants** (*VMware vCenter / ESXi*, *Proxmox VE*,
-*Amazon Web Services*, *Microsoft Azure*), puis **Paramètres > Découverte** > *Nouvelle tâche* > vCenter, Proxmox, EC2
+*Amazon Web Services*, *Microsoft Azure / Intune*), puis **Paramètres > Découverte** > *Nouvelle tâche* > vCenter, Proxmox, EC2
 ou Azure : adresse (`https://vcenter.exemple.local`), certificat de l'autorité (PEM) ou *Ne pas vérifier le
 certificat* (PoC seulement), régions ou abonnements. **Tester la connexion** affiche le nombre d'hôtes et de VM avant
 d'enregistrer. Chaque VM est reliée à son hôte (« s'exécute sur »), et la relation suit les vMotion. Un compte en
 lecture seule suffit (vCenter : rôle *Lecture seule* ; Proxmox : jeton d'API avec le rôle *PVEAuditor*).
 
-### 5.5 Agents (postes et serveurs)
+### 5.8 Agents (postes et serveurs)
 
 **Paramètres > Agents** > onglet **Jetons** > *Nouveau jeton* (entité et lieu des éléments créés). Le jeton est
 affiché une fois, avec la configuration à copier :
@@ -598,7 +719,7 @@ et un agent déjà enregistré par une autre entité est refusé (supprimez-le d
 Deux filiales peuvent avoir un hôte Telegraf du même nom : chacune a son agent. Les tâches de découverte suivent la même
 règle.
 
-### 5.6 Adresses IP et éléments disparus
+### 5.9 Adresses IP et éléments disparus
 
 Menu **Adresses IP** : *Nouveau sous-réseau* (réseau en notation CIDR, entité, lieu, VLAN, passerelle). Les adresses en
 service sont celles des éléments de l'entité (adresse principale et interfaces) : rien à saisir. La fiche d'un sous-réseau
@@ -612,7 +733,7 @@ ensuite en « Retiré » ou le supprime ; les liaisons découvertes non confirm�
 main et ceux qui portent l'étiquette de conservation ne sont jamais touchés. *Appliquer maintenant* montre d'abord ce
 qui sera fait.
 
-### 5.7 Contrats, fournisseurs et documents
+### 5.10 Contrats, fournisseurs et documents
 
 Menu **Contrats** : onglet *Fournisseurs* (contact, site web, partagé avec les sous-entités), puis *Nouveau contrat*
 (type, fournisseur, entité, début, fin, reconduction tacite, préavis, rappel en jours, coût). La liste se trie par
@@ -626,7 +747,7 @@ Documents : sur la fiche d'un élément (onglet *Contrats et documents*), d'un c
 ajoutez un lien (GED, intranet). *Éléments sans contrat* (en haut de la page Contrats) liste le matériel qu'aucun contrat
 en cours ne couvre.
 
-### 5.8 Données de démonstration (facultatif)
+### 5.11 Données de démonstration (facultatif)
 
 Pour montrer le produit « plein » (globe, tableaux de bord) avant d'avoir les données du client :
 
@@ -670,6 +791,12 @@ et en *Site web* sur `https://intranet.poc.local/health`. L'état de l'élément
 alerte unique nomme le capteur en cause (« Portail : connection refused ») et suit le capteur qui l'explique. Un
 capteur se met en pause ou se supprime sans toucher aux autres ; l'élément ne compte **qu'une fois** (limite de l'édition Gratuite, palier d'une licence)
 (20 capteurs supplémentaires au plus). Les profils « agent » (Telegraf) ne servent qu'au capteur principal.
+
+**Sonder maintenant** : un capteur qu'on vient d'ajouter ou de corriger n'attend pas son intervalle. Le bouton
+*Sonder maintenant* du capteur l'interroge tout de suite (l'icône tourne jusqu'au résultat), l'icône ⟳ en tête de la
+liste des capteurs les interroge tous ; le capteur garde ensuite son rythme habituel. Un capteur sondé par un collecteur
+l'est par ce collecteur (s'il est hors ligne : à son prochain créneau). Les capteurs alimentés par l'équipement (agent,
+heartbeat) n'ont rien à sonder. Bouton ouvert à ceux qui configurent la supervision ou acquittent les alertes.
 
 **Alertes en cascade** : la carte **Dépendances** indique par quels éléments on atteint celui-ci. *Choisir les parents*
 en désigne jusqu'à 5 (le commutateur, le routeur ou le pare-feu placés devant lui ; ceux qui lui sont reliés par
