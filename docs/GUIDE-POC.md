@@ -126,7 +126,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.7.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.7.1_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +175,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.7.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.7.1_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +227,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.7.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.7.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +248,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.7.0
+ADEKIO_VERSION=1.7.1
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -1381,7 +1381,7 @@ volumes sont multipliés par l'échantillonnage annoncé et les classements sont
    (Cisco : `privilege 15`) ; il peut être hérité par l'entité ou le lieu comme pour les capteurs.
 2. Fiche d'un commutateur, routeur ou pare-feu > onglet **Configuration** : le modèle est suggéré d'après le fabricant
    (Cisco IOS / NX-OS / ASA, FortiOS, PAN-OS, Junos, MikroTik, Aruba AOS-CX / ProCurve, HPE Comware) ; sinon choisir
-   *Commandes personnalisées*. *Sauvegarder cette configuration*, puis *Sauvegarder maintenant* pour un premier essai.
+   *Commandes personnalisées*. *Activer la sauvegarde*, puis *Sauvegarder maintenant* pour un premier essai.
    Plusieurs équipements à la fois : Inventaire > sélection > Actions > *Sauvegarder les configurations*.
 3. La configuration est relue toutes les 24 h (réglable) et **une minute après un message syslog** qui annonce un
    changement (`%SYS-5-CONFIG_I`, `UI_COMMIT`…, si la réception syslog est active). Une nouvelle version n'est gardée
@@ -1521,8 +1521,9 @@ configuration, puis restaurer.
 
 ### 8.2 Mettre à jour
 
-Sauvegardez, puis relancez le script d'installation de la **nouvelle** archive (même commande, sans les options de
-base : la configuration existante est gardée) ; le schéma de la base est migré au démarrage. Docker : changez
+Sauvegardez, puis relancez le script d'installation de la **nouvelle** archive (sans `-DatabaseUrl` /
+`--database-url` : la configuration existante est gardée ; sous Windows, répétez `-InstallDir` / `-DataDir` s'ils
+avaient été changés) ; le schéma de la base est migré au démarrage. Docker : changez
 `ADEKIO_VERSION` dans `.env`, puis `docker compose pull && docker compose up -d`. Collecteurs : même version que le
 serveur, même commande avec `-Collector` / `--collector`.
 
