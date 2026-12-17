@@ -72,7 +72,7 @@ d'un flux sortant vers le serveur (TCP 8080).
 | Adekio → annuaire LDAP / Active Directory (facultatif) | sortant | TCP 389 (STARTTLS) ou 636 (LDAPS) ; 3268 / 3269 (catalogue global) |
 | Adekio et navigateurs → fournisseur OIDC : Entra ID, Keycloak, Okta (facultatif) | sortant | TCP 443 |
 | Adekio → serveur de messagerie | sortant | TCP 25, 587 (STARTTLS) ou 465 (SMTPS) |
-| Adekio → webhooks : Teams, Slack, Jira Service Management (facultatif) | sortant | TCP 443 |
+| Adekio → webhooks : Teams, Slack, Jira Service Management, services SMS et push (facultatif) | sortant | TCP 443 |
 | Adekio → équipements (découverte, supervision SNMP) | sortant | UDP 161 |
 | Adekio → équipements (ping) | sortant | ICMP |
 | Adekio → serveurs Linux, équipements réseau (SSH : sans agent, scripts, configurations) | sortant | TCP 22 |
@@ -81,6 +81,7 @@ d'un flux sortant vers le serveur (TCP 8080).
 | Adekio → serveurs RADIUS (capteur RADIUS, facultatif) | sortant | UDP 1812 |
 | Adekio → serveurs DHCP (capteur DHCP, facultatif), réponse reçue sur le port client | sortant, puis entrant | UDP 67, puis UDP 68 |
 | Adekio → vCenter, AWS, Azure, Intune (Microsoft Graph), contrôleurs Redfish | sortant | TCP 443 (8006 pour Proxmox, 9419 pour Veeam) |
+| Adekio → moteurs Docker, clusters Kubernetes (facultatif) | sortant | TCP 2376 (2375 en HTTP), 6443 |
 | Équipements → Adekio : traps, syslog, NetFlow / IPFIX, sFlow (facultatif) | entrant | UDP 162, 514, 2055, 6343 |
 | Adekio → `api.github.com`, `github.com` : mise à jour depuis la console (facultatif) | sortant | TCP 443 |
 | Adekio → recherche d'adresse : `data.geopf.fr` (IGN), `photon.komoot.io` (facultatif) | sortant | TCP 443 (proxy : `HTTPS_PROXY`) |
@@ -126,7 +127,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.7.1_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.8.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -175,7 +176,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.7.1_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.8.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -227,7 +228,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.7.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.8.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -248,7 +249,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.7.1
+ADEKIO_VERSION=1.8.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -450,12 +451,25 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
   **désactivé** dans Adekio, ses sessions et ses jetons d'API prennent fin aussitôt ; il est réactivé s'il revient. Nom,
   e-mail et groupes suivent l'annuaire. Rien n'est désactivé si l'annuaire ne répond pas ou si la moitié de ses comptes
   disparaissaient d'un coup (base ou filtre modifié par erreur) : la fiche de l'annuaire affiche alors la raison. Un
-  fournisseur OpenID Connect ne s'interroge pas : ses comptes sont vérifiés à leur connexion.
+  fournisseur OpenID Connect ou SAML ne s'interroge pas : ses comptes sont vérifiés à leur connexion.
+- **SAML 2.0** (ADFS, Entra ID, Okta, Keycloak) : *Nouvel annuaire* > *Fournisseur SAML 2.0*, adresse des métadonnées
+  du fournisseur (ADFS : `https://<adfs>/FederationMetadata/2007-06/FederationMetadata.xml`, relue chaque jour) ou le
+  document collé, adresse de retour `https://<adresse d'Adekio>/api/v1/auth/saml/acs`. Après l'enregistrement, la fiche
+  donne l'identifiant d'Adekio et l'adresse de ses métadonnées (`/api/v1/auth/saml/<n°>/metadata`) : dans ADFS,
+  *Ajouter une approbation de partie de confiance* > importer ces métadonnées, puis des règles de revendication :
+  NameID persistant (ou UPN, nommé dans *Attribut de l'identifiant*) et groupes en *Rôle* (préréglage ADFS). Le
+  fournisseur doit signer ses réponses ou ses assertions, sans les chiffrer ni exiger de demandes signées (Keycloak :
+  *Client signature required* désactivé). **Tester** lit les métadonnées (adresse de connexion, expiration des
+  certificats). Une connexion lancée depuis le portail du fournisseur est refusée ; la déconnexion reste locale.
 - **Blocage après des échecs** : après plusieurs mots de passe faux, un compte est bloqué quelques minutes, sans que le
   message le dise (même réponse qu'un mot de passe faux) ; l'adresse de sa dernière connexion réussie n'est pas bloquée,
   pour qu'un tiers ne puisse pas empêcher son titulaire d'entrer. Les jetons d'API se créent depuis une session ouverte
   (pas avec un autre jeton) ; une réinitialisation du mot de passe ou de la double authentification par un administrateur
   révoque les jetons du compte.
+- **Jetons limités et comptes de service** : un jeton peut être limité à la *Lecture seule*, à des droits choisis (grille
+  des rôles) et à une entité ; il n'a jamais plus de droits que son compte. Un **compte de service** (*Nouveau compte* >
+  *Compte de service*) n'a ni mot de passe ni connexion : ses droits viennent de ses rôles et groupes, ses jetons se
+  créent dans sa fiche par un administrateur des comptes ; le désactiver arrête tous ses jetons.
 - **Double authentification** : chacun l'active dans *Mon compte* (QR code à scanner avec Microsoft Authenticator,
   Google Authenticator, FreeOTP…, puis un premier code ; 10 codes de secours à garder). Sur l'onglet *Rôles*, l'interrupteur
   **Double authentification obligatoire** l'impose aux comptes locaux du rôle (Administrateur compris) : ils la configurent
@@ -697,6 +711,29 @@ certificat* (PoC seulement), régions ou abonnements. **Tester la connexion** af
 d'enregistrer. Chaque VM est reliée à son hôte (« s'exécute sur »), et la relation suit les vMotion. Un compte en
 lecture seule suffit (vCenter : rôle *Lecture seule* ; Proxmox : jeton d'API avec le rôle *PVEAuditor*).
 
+**Conteneurs** : une tâche **Docker** lit un moteur Docker par son API : `https://hôte:2376` en TLS avec un
+identifiant *Docker (certificat client)* (`dockerd --tlsverify`), `http://hôte:2375` sur un réseau de confiance sans
+identifiant, ou `unix:///var/run/docker.sock` par un collecteur installé sur la machine (compte du service dans le
+groupe `docker`). La machine hôte devient un élément, chaque conteneur un élément de la classe *Conteneur* relié à elle.
+Une tâche **Kubernetes** lit un cluster (`https://k8s.exemple.local:6443`) avec un identifiant *Kubernetes (compte de
+service)* : le jeton d'un compte de service lié à un ClusterRole en lecture (`get`, `list` sur `nodes`, `namespaces`,
+`pods`, `deployments`, `statefulsets`, `daemonsets` ; exemple complet dans le centre d'aide, article *Conteneurs*). Les
+nœuds deviennent des serveurs (un nœud qui est aussi une VM de vCenter, Proxmox ou Azure est reconnu par son UUID), les
+Deployment, StatefulSet et DaemonSet des conteneurs nommés `espace/nom`.
+
+**Cisco Meraki** : une tâche **Cisco Meraki** lit les équipements d'une organisation du Dashboard (bornes Wi-Fi,
+commutateurs, pare-feu, caméras, passerelles cellulaires) avec un identifiant *Jeton* qui contient la clé d'API d'un
+administrateur de l'organisation (lecture seule suffit). Le serveur (ou un collecteur) doit joindre `api.meraki.com`
+en HTTPS (443). Organisation : son numéro, ou vide si la clé n'en voit qu'une. Un équipement déjà trouvé par SNMP (même
+numéro de série ou même MAC) est complété ; le lieu est celui qui porte le nom du réseau Meraki.
+
+**Baies de stockage** : une tâche **NetApp ONTAP** ou **Dell PowerStore** lit le cluster par son API REST (adresse de
+gestion du cluster, identifiant *Utilisateur et mot de passe* d'un compte en lecture seule : rôle `readonly` sur ONTAP,
+rôle *Opérateur* sur PowerStore). Le cluster devient un élément de la classe *Baie de stockage* (version, modèle,
+capacité utile) et chaque contrôleur (ONTAP) ou appliance (PowerStore) un élément **membre** du cluster, avec son numéro
+de série. Avec la supervision, le cluster reçoit le capteur de sa baie et les contrôleurs un ping. Voir le centre d'aide,
+*Baies de stockage et NAS*.
+
 ### 5.8 Agents (postes et serveurs)
 
 **Paramètres > Agents** > onglet **Jetons** > *Nouveau jeton* (entité et lieu des éléments créés). Le jeton est
@@ -838,6 +875,14 @@ planchers** pour les valeurs qui baissent, comme les jours avant l'expiration d'
 (`1.3.6.1.2.1.33.1.4.4.1.5.1`), avertissement à 70 %, critique à 90 %. L'onglet **Moteur** montre la charge du
 moteur de sondage et l'espace occupé par les mesures.
 
+Chaque mesure a une **évaluation** : *valeur mesurée* (par défaut) ; *variation* (ou *variation en %*) *sur une durée*
+(une file qui grossit, un disque qui gagne 10 % en une heure) ; *somme sur une durée* (erreurs comptées à chaque
+sondage) ; *volume sur une durée* d'après un débit (plus de 500 Go envoyés en une heure) ; ou *écart au comportement
+habituel* : Adekio apprend la valeur de chaque heure de la semaine sur 4 semaines (2 semaines d'historique au moins) et
+signale une valeur trop haute, trop basse ou les deux, au-delà d'une tolérance (3 écarts par défaut) ; la plage
+habituelle s'affiche en pointillés sur le graphique. Les durées vont jusqu'à 1 440 minutes ; après un redémarrage, une
+mesure sur une durée attend une durée entière.
+
 ### 6.3 Alertes
 
 Un élément sorti de l'état nominal ouvre une alerte (avertissement ou critique) : menu **Alertes** (compteur rouge).
@@ -873,6 +918,12 @@ alerte critique* sur « changed state to down », levée par « changed state to
 `1.3.6.1.6.3.1.1.5.5` (échec d'authentification), levée après 30 minutes de calme. Ces alertes apparaissent dans
 **Alertes** et déclenchent les notifications comme les autres. La fiche d'un élément montre ses derniers événements.
 
+Le **déclenchement** d'une règle d'alerte : *à chaque événement* ; *au-delà d'un nombre d'événements* (5 « Failed
+password » du même élément en 10 minutes ; en dessous, simplement journalisés) ; ou *en l'absence d'un événement
+attendu* (aucun « backup completed » du serveur de sauvegarde pendant 1 440 minutes ; l'alerte se lève à l'arrivée du
+message ; le décompte repart au démarrage du serveur et à la modification de la règle). Une règle peut être limitée à
+un **élément** (obligatoire pour une absence).
+
 Le journal est gardé **hors de la base** (logs centralisés) : un fichier par jour dans `logs/` à côté des métriques,
 écrit toutes les 5 secondes par blocs compressés ; la conservation de l'onglet Réception supprime les jours entiers. Au-dessus
 de la liste, un **histogramme** montre le nombre d'événements par demi-heure sur 24 h avec les mêmes filtres. La base ne
@@ -896,7 +947,7 @@ l'onglet Supervision d'un élément, une maintenance rapide de 1 à 24 h. Une ma
 ne concerne que les éléments de la filiale (et de ses sous-entités) ; « avec les sous-entités » demande le droit de
 maintenance sur chacune d'elles.
 
-### 6.6 Notifications (e-mail, Slack, Mattermost…)
+### 6.6 Notifications (e-mail, SMS, push, Slack, Mattermost…)
 
 **Paramètres > Notifications** :
 
@@ -913,7 +964,21 @@ maintenance sur chacune d'elles.
 2. **Canaux** > *Nouveau canal* : **E-mail** (adresses fixes, et/ou les titulaires d'un rôle sur l'entité de
    l'élément) ou **Webhook** (JSON complet, `{"text": …}` pour Slack, Mattermost, Rocket.Chat, Google Chat, ou
    **Microsoft Teams** : dans Teams, Flux de travail › « Publier dans un canal lorsqu'une requête webhook est reçue »,
-   puis coller l'URL ; signature HMAC facultative). Bouton *Tester*.
+   puis coller l'URL ; signature HMAC facultative), **SMS**, **Notification push** ou **Script**. Bouton *Tester*.
+   - **SMS** : numéros fixes et/ou titulaires d'un rôle qui ont saisi leur **mobile** (*Mon compte*, ou
+     *Utilisateurs* par un administrateur ; format international `+33 6 12 34 56 78`), et la personne d'astreinte.
+     Envoi par **Twilio** (Account SID, Auth token, expéditeur) ou par une **requête HTTP** décrite champ par champ
+     (méthode, adresse, corps formulaire / JSON / texte, en-têtes, texte attendu dans la réponse ; modèles OVHcloud
+     http2sms, Brevo, routeur GSM ; valeurs `{to}`, `{to_digits}`, `{to_00}`, `{text}`, `{sender}`, `{secret}`).
+     Un numéro ne reçoit qu'un message par envoi ; **SMS par numéro et par heure** (20 par défaut) : au-delà, les
+     messages ne partent pas (noté dans l'historique). Texte : 320 caractères au plus.
+   - **Notification push** : **ntfy** (serveur `https://ntfy.sh` ou le vôtre, sujet auquel le téléphone s'abonne ;
+     sur ntfy.sh les sujets sont publics : nom difficile à deviner), **Gotify** (serveur, jeton d'application) ou
+     **Pushover** (clé utilisateur, jeton d'application). Priorité selon la gravité, lien vers la fiche.
+   - **Script** (administrateurs de la supervision de toute la plateforme) : un script de la bibliothèque exécuté par
+     le serveur, le document JSON du webhook sur son entrée standard, le résumé dans `ADEKIO_SUBJECT`, `ADEKIO_TEXT`,
+     `ADEKIO_SEVERITY`, `ADEKIO_ITEM`… ; code de sortie autre que 0 = échec réessayé ; 60 s au plus. Un script utilisé
+     par un canal ne se supprime pas.
    - **Texte seul** (e-mail) : sans mise en page HTML, pour une passerelle e-mail → SMS par exemple.
    - **Personnaliser les messages** : objet et texte d'un e-mail, texte d'un webhook `{"text": …}`, écrits avec des
      variables (`{item}`, `{site}`, `{status}`, `{metric}`, `{message}`, `{link}`, `{ack_link}`…, à insérer d'un clic).
@@ -1158,6 +1223,14 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
   seuils de la vérification, et l'alerte nomme la ligne fautive. Exemples : batteries ou phases d'un onduleur,
   sondes de température d'un châssis, opérations IP SLA d'un routeur Cisco (`rttMonLatestRttOperCompletionTime`).
   256 lignes au plus par vérification.
+- **Capteur table SNMP personnalisé**, sans écrire de profil : fiche d'un élément > Supervision > **Ajouter** > **Table
+  SNMP personnalisée** (ou, dans *Outils*, « Créer un capteur à partir de cette table » après une exploration). OID de
+  la table (`1.3.6.1.2.1.25.2.3` hrStorageTable), de son entrée ou d'une colonne > **Lire la table** : colonnes et lignes
+  avec leurs valeurs. Cocher les colonnes à mesurer (seuils et unité pour un nombre, débit pour un compteur, états pour
+  une énumération de la MIB ou un texte à peu de valeurs comme `ONLINE`), choisir la colonne qui nomme les lignes, puis
+  toutes les lignes ou certaines (256 au plus, retenues par leur nom, sinon par leur index). **Créer le capteur** crée
+  un profil propre à l'élément (modifiable ensuite) et le capteur, qui interroge l'équipement comme sa supervision SNMP.
+  Droit *Administrer la supervision* sur l'entité de l'élément.
 
 ### 6.12 Règles, identifiants hérités et seuils par élément
 
@@ -1299,7 +1372,7 @@ compteurs de performances du rôle). Leurs noms de classes WMI n'ont pas encore 
 « Tester maintenant » sur la fiche d'un serveur avant de les généraliser ; une valeur introuvable passe le capteur en
 avertissement en nommant la mesure.
 
-### 6.15 Matériel et virtualisation : Redfish, onduleurs, vSphere, Proxmox, Veeam
+### 6.15 Matériel, virtualisation, conteneurs et cloud
 
 - **Serveurs physiques** : créez un identifiant « Utilisateur et mot de passe » (un compte en lecture seule du BMC : iLO,
   iDRAC, XClarity…), puis sur la fiche du serveur un capteur **Serveur physique (Redfish)** dont l'adresse est celle du
@@ -1326,6 +1399,36 @@ avertissement en nommant la mesure.
   (en ligne, processeur, mémoire), chaque stockage disponible (espace utilisé ; un stockage partagé, Ceph ou NFS, compté
   une fois) a sa série et ses seuils ; VM et conteneurs démarrés et arrêtés. Un seul appel par sondage
   (`/cluster/resources`). Le certificat d'un nœud (signé par l'autorité du cluster) n'est pas vérifié par défaut.
+- **Docker** (profil livré) : capteur sur l'élément de la **machine hôte** (port 2376 en TLS, 2375 en HTTP, ou
+  `unix:///var/run/docker.sock` sondé par un collecteur installé sur la machine) : chaque conteneur a sa série (démarré,
+  en difficulté : contrôle de santé en échec, redémarrage en boucle ; arrêté sur une erreur), l'alerte nomme le
+  conteneur. Un conteneur terminé avec le code 0 (tâche ponctuelle) n'est pas suivi.
+- **Kubernetes** (profil livré) : capteur sur l'élément du **serveur d'API** (port 6443), identifiant *Kubernetes* :
+  nœuds prêts, réplicas manquants de chaque Deployment / StatefulSet / DaemonSet, pods en attente, en échec, qui
+  redémarrent en boucle. Option *Espace de noms* pour n'en suivre qu'un.
+- **Microsoft 365** (profil livré) : l'état de chaque service du locataire (Exchange Online, Teams, SharePoint…) par
+  Microsoft Graph, avec un identifiant *Microsoft Azure* dont l'application a la permission d'application
+  `ServiceHealth.Read.All` ; capteur sans adresse, sur un élément qui représente le locataire.
+- **AWS CloudWatch** (profil livré *Instance EC2 (CloudWatch)*) et **Azure Monitor** (profil livré *Machine virtuelle
+  Azure (Azure Monitor)*) : métriques de la plateforme avec l'identifiant AWS (droit `cloudwatch:GetMetricData`) ou Azure
+  (rôle *Lecteur de surveillance*). Chaque mesure nomme sa métrique dans son chemin (`AWS/EC2/CPUUtilization:Average`,
+  `Percentage CPU:Average`) ; adresse `région/InstanceId=i-…` (déduite sur une instance trouvée par la découverte AWS)
+  ou ID de la ressource Azure.
+- **Cisco Meraki** (profil livré) : avec le même identifiant *Jeton*, l'état de chaque équipement de l'organisation
+  (en ligne, en alerte, hors ligne) et de chaque lien WAN des pare-feu (état, pertes, latence) ; adresse = numéro de
+  l'organisation (vide si la clé n'en voit qu'une).
+- **NetApp ONTAP** et **Dell PowerStore** (profils livrés) : sur l'élément du cluster (adresse de gestion, port 443),
+  avec un identifiant *Utilisateur et mot de passe* en lecture seule. ONTAP : état de chaque nœud, espace de chaque
+  agrégat et volume, disques en panne, réplications SnapMirror et leur retard, IOPS, latence, débit. PowerStore :
+  composants en panne, alertes critiques et majeures, capacité et réduction des données, espace des volumes et systèmes
+  de fichiers, IOPS, latence, débit. Rapports > Top N avec le seuil 100 donne la date prévue de saturation d'un volume.
+- **NAS Synology, QNAP, TrueNAS** : modèles d'équipements SNMP (catégorie *Stockage*, bouton **Détecter** de l'onglet
+  Supervision) : disques, volumes, pools, températures ; un état renvoyé en texte (`ONLINE`, `DEGRADED`) est reconnu
+  par la colonne *Texte reçu* des états.
+- **Wi-Fi, SD-WAN, IP SLA** (modèles d'équipements, SNMP) : contrôleurs Cisco WLC, Aruba et UniFi (bornes connectées,
+  état de chaque borne, clients par SSID, occupation du canal), liens SD-WAN et bornes FortiAP d'un FortiGate, opérations
+  IP SLA d'un routeur Cisco (aller-retour, gigue, MOS, pertes) : *Supervision > Modèles d'équipements*, comme les autres
+  modèles. Un tableau SNMP peut nommer ses lignes avec deux colonnes séparées par une virgule (« contrôleur / SSID »).
 
 ---
 
@@ -1389,9 +1492,25 @@ volumes sont multipliés par l'échantillonnage annoncé et les classements sont
 4. Notifications > Règles : cocher *Configuration d'un équipement modifiée* pour recevoir les lignes changées.
 5. Le menu **Configurations** liste les équipements sauvegardés et ceux en échec.
 
-Droits : voir les configurations demande le nouveau droit *Voir les configurations* (donné au rôle Administrateur ;
-à ajouter aux autres rôles qui en ont besoin) ; le texte brut, secrets compris, ne se télécharge qu'avec
-*Administrer la supervision*. Les versions sont chiffrées avec `secret.key` (à sauvegarder avec la base).
+6. Configurations > **Recherche** : un texte ou une expression régulière cherché dans la dernière version de chaque
+   équipement (secrets masqués : un mot de passe ne se retrouve pas par sa valeur).
+7. Configurations > **Conformité** > *Nouvelle règle de conformité* : lignes **exigées** ou **interdites** (expressions
+   régulières, par exemple `^ntp server ` exigée, `^snmp-server community public` interdite), pour une entité et ses
+   sous-entités et, au choix, certains modèles. Une *section* (`^interface `) vérifie chaque bloc à part (« chaque
+   interface a une description »). Le résultat est recalculé à chaque nouvelle version ; l'onglet **Configuration** de la
+   fiche montre les règles non respectées ; *Ouvrir une alerte* crée une alerte tant que l'équipement n'est pas conforme.
+8. Configurations > **Modèles et envois** > *Nouveau modèle de configuration* : lignes envoyées en mode configuration
+   pour un modèle d'équipement (pas PAN-OS ni les commandes personnalisées), avec des variables (`{{name}}`, `{{ip}}`,
+   `{{location}}`, `{{attr.code}}`, `{{var.nom}}` demandée à l'envoi). *Envoyer* > choisir les équipements > *Vérifier*
+   (texte de chacun) > *Envoyer*. Une ligne refusée arrête l'envoi sur l'équipement ; *Enregistrer la configuration sur
+   l'équipement* la rend permanente. Chaque équipement est sauvegardé de nouveau juste après ; l'historique garde la
+   sortie de chacun.
+
+Droits : voir, rechercher les configurations et lire la conformité demande *Configurations réseau* en lecture (les
+règles de conformité : en écriture) ; les modèles et les envois demandent **Envoi de configurations** (rôle
+Administrateur seulement, à donner avec prudence : il modifie les équipements) ; le texte brut, secrets compris, ne se
+télécharge qu'avec *Administrer la supervision*. Les versions et les modèles sont chiffrés avec `secret.key` (à
+sauvegarder avec la base). Un collecteur antérieur à cette version refuse l'envoi (le mettre à jour).
 
 ### 6.19 Topologie d'un site
 
@@ -1550,6 +1669,13 @@ mise à jour le peut, et il n'installe qu'une version signée **plus récente** 
 - **Suivi** : `C:\Program Files\Adekio\update\update.log` (Windows) ou `journalctl -u adekio-update` (Linux) ; le programme
   précédent reste à côté du nouveau (`adekio.exe.previous`, `adekio.previous`) ; une version qui n'a pas démarré reste
   en `.failed`. Si la nouvelle version a déjà mis à jour la base avant d'échouer, restaurez la sauvegarde.
+- **Antivirus (Windows)** : l'antivirus analyse le nouveau programme dès qu'il est écrit et lancé (contrôle de sa
+  version), et Windows refuse de le déplacer tant que l'analyse dure. Le service de mise à jour attend la fin de
+  l'analyse (5 minutes au plus) **avant** d'arrêter Adekio, puis jusqu'à 1 minute pour chaque fichier déplacé. Si l'écran
+  affiche encore « … being used by another process », relancez l'installation quelques minutes plus tard ou, si votre
+  politique de sécurité le permet, excluez le dossier du programme (`C:\Program Files\Adekio`) de l'analyse en temps
+  réel. Le service de mise à jour de la 1.7.1 ou d'une version antérieure n'attend pas : la mise à jour depuis une de
+  ces versions peut échouer une première fois puis réussir quand on la relance (rien n'est changé entre-temps).
 
 **Avant de passer à une version avec les filiales (étape 39)** : la permission *Administrer la supervision* ne
 s'appliquait qu'avec un droit sur la racine, avec ses sous-entités ; elle agit désormais sur l'entité où elle est donnée
