@@ -94,6 +94,12 @@ backup:
   # true: database, secret key and configuration only (no metrics, flows, logs).
   no_data: false
 
+# Settings > Update. Every day the server asks the release site whether a newer version exists
+# and tells the administrators at their next sign-in. false: never on its own (a server that
+# must not reach the Internet; the check button and the uploaded files still work).
+update:
+  auto_check: true
+
 # Remote collector only (`adekio collector`): the server ignores this section. Create the
 # collector in Settings > Collectors of the server to get its token.
 collector:

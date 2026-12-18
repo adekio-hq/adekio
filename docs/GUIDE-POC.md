@@ -365,7 +365,8 @@ sans proxy, l'en-tête serait falsifiable. *Paramètres > Santé* affiche l'adre
 4. **Langue et thème** : Paramètres > **Apparence** (français / anglais / espagnol, clair / sombre, page d'accueil
    globe ou carte) ; le thème se bascule aussi depuis l'en-tête. Les préférences suivent le compte d'un poste à l'autre.
    Les pages se mettent à jour seules toutes les 30 s (*Actualisation automatique* : 30 s, 1 min, 5 min ou désactivée ;
-   pas pendant une saisie ni dans une fenêtre ouverte) ; le bouton ⟳ de l'en-tête actualise tout de suite.
+   pas pendant une saisie ni dans une fenêtre ouverte) ; le bouton ⟳ de l'en-tête actualise tout de suite et montre les
+   secondes avant la prochaine actualisation (le compte repart à chaque changement de page ou d'onglet).
    Les e-mails de notification (Paramètres > Notifications > *Serveur de messagerie* > *Langue des messages*) et les
    rapports planifiés (PDF, CSV, texte) existent aussi en espagnol ; en français et en espagnol, les CSV utilisent le
    point-virgule et la virgule décimale (ouverture directe dans Excel).
@@ -812,7 +813,9 @@ Fiche de l'élément > onglet **Supervision** > *Supervision active* :
 
 Avec le profil SNMP, l'onglet **Interfaces** de la fiche montre l'état, le trafic et les erreurs de chaque port, avec
 leurs graphiques. Cocher **Surveillée** sur un port important (lien de cœur, liaison inter-sites) : s'il tombe,
-l'élément passe en critique et une alerte « Gi0/1: down » s'ouvre ; les autres ports n'alertent pas.
+l'élément passe en critique et une alerte « Gi0/1: down » s'ouvre ; les autres ports n'alertent pas. La colonne
+**Seuils** donne à un port ses propres seuils d'utilisation, d'erreurs et de rejets (une liaison WAN alerte à 70 %, un
+port d'accès jamais), chaque case vide reprenant celle du profil, ou l'**ignore** (un port de sauvegarde toujours plein).
 
 Un élément passe en **critique** après 3 sondages consécutifs sans réponse (2 à 3 minutes à 60 s), et un seuil doit
 être franchi 2 fois de suite : pas de fausse alerte sur un paquet perdu.
@@ -890,7 +893,14 @@ Les états des sites du globe et de la carte changent en temps réel, sans recha
 pulsent (plus vite s'ils sont critiques).
 
 - **Filtres** : état (actives, ouvertes, acquittées, résolues), gravité, source (supervision ou événements), texte
-  (nom de l'élément ou message), période (24 h, 7 j, 30 j). Ils restent dans l'adresse de la page (à mettre en favori).
+  (nom de l'élément ou message), période (24 h, 7 j, 30 j), et ce que l'inventaire sait de l'élément : **classes**,
+  **étiquettes**, **lieu** (avec ses sous-lieux). Ils restent dans l'adresse de la page (à mettre en favori).
+- **Services touchés** : sous le message, les services métier qui dépendent de l'élément (classe *Service métier*,
+  relations *dépend de*, *s'exécute sur*, *membre de*, et les équipements branchés derrière un commutateur), comme
+  l'onglet *Impact* de la fiche. Ils figurent aussi dans les notifications (variable `{services}`).
+- **Battement** : la troisième alerte d'un élément en moins d'une heure est marquée *battement* ; elle ne se ferme
+  qu'après 10 minutes sans problème. Un élément qui tombe et remonte sans cesse donne ainsi une seule alerte (une
+  ouverture et une résolution notifiées) au lieu d'une rafale.
 - **Acquitter** : un commentaire (« carte commandée, intervention jeudi ») et une durée (1 h à 30 jours, ou jusqu'à la
   résolution). À la fin de la durée, l'alerte se rouvre si elle est toujours là. **Rouvrir** retire l'acquittement.
 - **Acquitter plusieurs alertes** : cocher les alertes ouvertes (ou toutes celles affichées), puis *Acquitter les N*.
@@ -984,7 +994,9 @@ maintenance sur chacune d'elles.
      variables (`{item}`, `{site}`, `{status}`, `{metric}`, `{message}`, `{link}`, `{ack_link}`…, à insérer d'un clic).
      Exemple d'objet : `{status} : {item} ({site})`. Seuls les messages d'un changement d'alerte suivent le modèle ; un
      message groupé garde sa forme habituelle. Champ vide : message standard. *Tester* montre le résultat.
-3. **Règles** > *Nouvelle règle* : périmètre (entité ± sous-entités), gravité minimale, événements (ouverture,
+3. **Règles** > *Nouvelle règle* : périmètre (entité ± sous-entités), **éléments concernés** (classes, étiquettes, lieu ;
+   facultatif : par exemple « les serveurs et VM étiquetés *prod* du site de Lyon » vers l'équipe système, « les
+   commutateurs et pare-feu » vers l'équipe réseau), gravité minimale, événements (ouverture,
    aggravation, résolution, **acquittement** avec son commentaire, **réouverture**, **collecteur injoignable**,
    **échéance d'un contrat**, **objectif de service menacé ou manqué** § 6.7), canaux, rappel tant qu'une alerte reste
    ouverte.
@@ -1647,6 +1659,8 @@ avaient été changés) ; le schéma de la base est migré au démarrage. Docker
 serveur, même commande avec `-Collector` / `--collector`.
 
 **Depuis la console (à partir de la version 1.2)** : **Paramètres > Mise à jour** (administrateurs de la plateforme).
+Le serveur cherche aussi une nouvelle version chaque jour (depuis la 1.8.1) et l'annonce aux administrateurs à leur
+connexion ; `update.auto_check: false` dans la configuration l'en empêche (serveur sans accès Internet).
 *Vérifier les mises à jour* interroge le dépôt public des versions (accès HTTPS sortant vers `api.github.com` et
 `github.com`, proxy `HTTPS_PROXY` pris en compte) et affiche les notes de la nouvelle version ; *Installer la version …*
 la télécharge, vérifie sa signature (clé intégrée au programme) et son empreinte, puis la confie au **service de mise à
