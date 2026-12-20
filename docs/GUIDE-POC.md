@@ -46,11 +46,14 @@ le dossier de données du serveur.
 
 **Mesuré** par le banc d'essai (§ 8.5) sur un portable 4 cœurs / 8 fils (Intel i5-10300H), Windows 11, PostgreSQL 17
 sur la même machine : **25 000 éléments et 50 000 capteurs toutes les 60 s** — chaque élément un équipement SNMP du
-mélange d'un site avec **toutes ses interfaces** (~30 séries) et un capteur HTTP — sondés à 99,7 %, **aucun en
-retard**, retard au départ de 50 ms en médiane (200 ms au 95e centile), **un cœur** et 1,3 Go de mémoire pour Adekio,
-750 000 séries, 12 500 échantillons par seconde, **1,1 Go par jour** sur disque pour les mesures brutes (32 Go pour
-les 30 jours gardés par défaut). Les résumés 5 min (90 jours) et 1 h (400 jours) s'y ajoutent : la colonne
-« Disque » les **estime** (ils ne se mesurent qu'au-delà de 2 h 10 de banc). Une **base de données** de quelques Go
+mélange d'un site avec **toutes ses interfaces** (~30 séries) et un capteur HTTP — sondés à 99,9 % (les échecs sont
+les équipements simulés muets), **aucun en retard**, retard au départ de 50 à 100 ms en médiane (200 à 500 ms au 95e
+centile), **1,2 cœur** et jusqu'à 1,7 Go de mémoire pour Adekio, 750 000 séries, 12 300 échantillons par seconde,
+**1,3 Go par jour** sur disque pour les mesures brutes (1,25 octet par échantillon, 37 Go pour les 30 jours gardés par
+défaut), ~4,5 Mo écrits par minute. Mesuré sur 2 h 30, puis sur un banc qui passe la fermeture d'une fenêtre de 2 h :
+les 750 000 morceaux fermés s'écrivent en 4 s, le point de contrôle en 3 s, les résumés se calculent en moins d'une
+minute, sans retard des sondages. Les résumés 5 min (90 jours) et 1 h (400 jours) s'ajoutent aux mesures brutes : la
+colonne « Disque » **estime** leur place sur la durée. Une **base de données** de quelques Go
 suffit (inventaire, états, historique, alertes : jamais les mesures). Un capteur SNMP d'Adekio lit **toutes les
 interfaces** d'un équipement (pas un capteur par interface).
 
@@ -127,7 +130,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.8.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -176,7 +179,7 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.8.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.0_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -228,7 +231,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.8.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.9.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
@@ -249,7 +252,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.8.0
+ADEKIO_VERSION=1.9.0
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -536,6 +539,12 @@ nom, lieu, fabricant, modèle, n° de série, adresse IP… puis les champs prop
 licence attribuée à, membre de ; vues *Graphe* et *Impact* : ce qui tombe si l'élément tombe) et *Historique* (chaque
 modification, par qui). *Étiqueter*, sous le nom : étiquettes libres (projet, contrat, criticité…), créées à la volée.
 
+**Dupliquer** (en haut de la fiche) : nom et adresse IP de la copie, qui reprend la classe, les attributs, les champs
+personnalisés, les étiquettes, l'entité, le lieu et la supervision (capteurs, seuils, intervalles ; un capteur qui
+sondait l'adresse de l'original sonde celle de la copie). Ni n° de série, ni n° d'inventaire, ni nom DNS, ni
+historique, interfaces ou relations. La copie compte comme un élément supervisé de plus (limite de l'édition Gratuite,
+quota de l'entité) : refusée, rien n'est créé. Pratique pour ajouter le dixième serveur d'un même modèle.
+
 **Inventaire** : filtres (classe, cycle de vie, état, étiquettes), **Grouper par** (classe, fabricant, emplacement,
 entité, état, étiquette : un groupe cliqué filtre la liste), logos des fabricants. Cases à cocher (Maj + clic pour une
 plage, « tous les résultats » jusqu'à 1 000) puis **Actions** : changer l'emplacement, l'entité ou le cycle de vie,
@@ -703,6 +712,11 @@ terminaux et écrans (souvent éteints). Limites : les adresses MAC **aléatoire
 Windows) ne servent pas d'identifiant ; un appareil qui ne répond ni au ping ni sur aucun port (pare-feu du poste) reste
 invisible ; le nom donné par le DNS inverse peut être périmé.
 
+**Être prévenu d'un nouvel appareil** : une règle de notification avec l'événement *Nouvel élément découvert*
+(§ 6.6) annonce chaque élément qu'une découverte crée (balayage IP, SNMP, plateformes, annuaire, Intune, agents), avec
+sa classe, son adresse et la source ; un élément déjà connu n'est pas annoncé. Exemple : « nouveaux équipements du site
+de Lyon » (condition *Lieu*) vers l'équipe réseau.
+
 ### 5.7 Virtualisation et cloud
 
 Identifiant du bon type dans **Paramètres > Supervision > Identifiants** (*VMware vCenter / ESXi*, *Proxmox VE*,
@@ -807,7 +821,10 @@ Fiche de l'élément > onglet **Supervision** > *Supervision active* :
 
 - **Profil** : *Disponibilité (ICMP)* (ping), *SNMP — système* (disponibilité, processeur, durée de fonctionnement
   et **toutes les interfaces** ; demande un identifiant SNMP), *Site web (HTTP/HTTPS)* (code de réponse, temps de
-  réponse, expiration du certificat), *Port TCP*, *Certificat TLS*, ou un profil personnalisé ;
+  réponse, expiration du certificat), *Port TCP*, *Certificat TLS* (expiration, durée de négociation et
+  **révocation** : réponse OCSP agrafée par le serveur, sinon répondeur OCSP ou liste de révocation de l'autorité ;
+  un certificat révoqué est critique ; option « Vérifier la révocation » à décocher si le serveur ou le collecteur ne
+  joint pas l'autorité), ou un profil personnalisé ;
 - adresse interrogée (par défaut l'IP ou le FQDN de l'élément ; une URL complète pour un site web) et intervalle
   (60 s par défaut, 10 s au minimum).
 
@@ -921,6 +938,40 @@ autre programme y est signalé) et les compteurs. Un collecteur le note dans son
 Sous Ubuntu / Debian, le paquet `snmptrapd` tient le port 162 par un socket systemd :
 `sudo systemctl disable --now snmptrapd.socket snmptrapd`.
 
+**Traps SNMPv3** : refusés tant qu'aucun utilisateur n'est choisi. Créer l'utilisateur comme un identifiant de
+supervision (**Paramètres > Supervision** > **Identifiants** > *SNMP v3* : nom, authentification, chiffrement), puis le
+cocher dans *Utilisateurs SNMPv3 acceptés* (20 au plus). Le trap doit porter le niveau de sécurité de l'identifiant
+(un trap non signé ou non chiffré pour un utilisateur qui l'exige est refusé, comme un mauvais mot de passe ou un
+utilisateur inconnu : compteur *refusés*). Sur l'équipement : même utilisateur, mêmes protocoles et mots de passe,
+traps SNMPv3 vers l'adresse du serveur ; aucun identifiant de moteur (engine ID) n'est à saisir dans Adekio : celui de
+l'équipement, porté par le trap, sert au calcul des clés. Les **informs SNMPv3** ne sont
+pas pris en charge (refusés : ils exigent un identifiant de moteur propre au récepteur) ; envoyer des traps. Avec
+*Les collecteurs reçoivent aussi*, les utilisateurs choisis sont envoyés aux collecteurs (comme les identifiants de
+supervision) ; un collecteur d'une version antérieure continue de refuser les traps SNMPv3. Un mot de passe modifié
+dans l'identifiant est pris dans la minute.
+
+**Syslog en TCP et chiffré** : *Aussi en TCP sur le même port* ajoute l'écoute TCP du port syslog (RFC 6587 : une
+longueur avant chaque message, ou un message par ligne, reconnus d'eux-mêmes ; rsyslog `@@serveur:514`, syslog-ng
+`network(transport("tcp"))`) ; les collecteurs la reprennent. *Recevoir le syslog chiffré (TLS, RFC 5425)* ouvre un
+port TLS (6514 par défaut) avec le **certificat HTTPS du serveur** : `server.tls.cert_file` et `key_file` doivent être
+réglés (sinon l'enregistrement est refusé) ; le certificat est relu à chaque connexion (un renouvellement est pris sans
+redémarrage). Le TLS est reçu par le serveur seulement (les collecteurs n'ont pas de certificat). Ouvrir les ports TCP
+dans le pare-feu sous Windows. Une connexion muette depuis 1 h est fermée ; 1 000 connexions au plus.
+
+**Renvoi vers un SIEM** (même onglet, cadre *Renvoi vers un SIEM*) : le serveur renvoie en syslog les événements gardés
+par les règles (traps, syslog, API ; pas ceux qu'une règle ignore) et les changements des alertes (ouverture,
+aggravation, acquittement, résolution) vers 5 destinations au plus : adresse `hôte:port`, transport UDP, TCP ou TLS
+(RFC 6587, une longueur avant chaque message), format **RFC 5424** (données structurées `adekio@32473` : élément,
+entité, règle, alerte), **CEF** (Common Event Format, en-tête `CEF:0|Adekio|Adekio|…`) ou **JSON** (un objet après
+l'en-tête RFC 5424), gravité minimale (alertes : critique = 2, avertissement = 4, autres = 5), événements et / ou
+alertes. En TLS, le certificat est vérifié par les autorités du système, ou celles collées dans le champ, sauf si
+*Ne pas vérifier le certificat* est coché. *Envoyer un message de test* ouvre une connexion et envoie un message
+(UDP : aucun accusé, vérifier dans le SIEM). L'état de chaque destination (connectée, envoyés, en attente, perdus,
+dernière erreur) s'affiche sous elle. Une destination lente ou injoignable ne retarde jamais la réception : jusqu'à
+5 000 messages attendent en mémoire, les suivants sont perdus (comptés), et un message refusé trois fois est
+abandonné ; nouvelle connexion après 1 s, puis jusqu'à 1 min. Le renvoi part du serveur (les événements reçus par
+les collecteurs y passent aussi).
+
 L'onglet **Journal** liste les événements des éléments visibles (filtres : type, gravité, texte ; une source sans
 élément connu n'est visible que des administrateurs). L'onglet **Règles** les transforme : la première règle qui
 correspond décide. Exemples : *Ignorer* le syslog de gravité « Info et plus grave » contenant « DHCP » ; *Ouvrir une
@@ -933,6 +984,13 @@ password » du même élément en 10 minutes ; en dessous, simplement journalis�
 attendu* (aucun « backup completed » du serveur de sauvegarde pendant 1 440 minutes ; l'alerte se lève à l'arrivée du
 message ; le décompte repart au démarrage du serveur et à la modification de la règle). Une règle peut être limitée à
 un **élément** (obligatoire pour une absence).
+
+**Compteurs d'événements** : chaque minute, les événements de chaque élément sont comptés dans la base de mesures (pas
+dans le SGBD) : `events.total` (tous, ignorés compris), `events.warning`, `events.error` (gravité erreur ou pire) et
+`events.rule{rule=ID}` pour chaque règle qui a pris un événement de l'élément. Ces séries s'affichent sur la fiche
+(onglet *Supervision*, section *Autres séries*), sur les écrans et par l'API des mesures ; elles restent à zéro un jour
+après le dernier événement, puis s'arrêtent. Une alerte sur un nombre d'événements passe par une règle *au-delà d'un
+nombre d'événements* (pas de seuil de capteur sur ces séries).
 
 Le journal est gardé **hors de la base** (logs centralisés) : un fichier par jour dans `logs/` à côté des métriques,
 écrit toutes les 5 secondes par blocs compressés ; la conservation de l'onglet Réception supprime les jours entiers. Au-dessus
@@ -947,6 +1005,16 @@ sont lus dans le message au moment de la recherche : paires `clé=valeur` des pa
 de la page : **Vues enregistrées** les garde (personnelles ou partagées avec une entité).
 
 Démonstration rapide depuis un poste Linux : `logger -n <serveur> -P 514 -d "Interface Gi0/1 changed state to down"`.
+
+**Événements envoyés par un autre outil ou un script** : `POST /api/v1/device-events/ingest`, avec un jeton d'API
+(Mon compte > Jetons d'API, ou un compte de service) qui a le droit **Régler les événements** (`events.write`) sur
+l'entité des éléments. Chaque événement nomme son élément par `ci_id`, ou par `host` (nom, FQDN ou adresse principale ;
+un nom porté par plusieurs éléments est refusé), avec `severity` (`critical`, `error`, `warning`, `notice` par défaut,
+`info`…), `message`, `source` (le nom de l'outil) et `time` (24 h en arrière au plus) ; 500 par appel. Les événements
+prennent le type **API** : les règles de type *API* ou *Tous* s'appliquent (alerte, effacement, comptage, absence).
+La réponse donne le nombre accepté et, pour chaque refus, sa position et sa raison. Exemple :
+`curl -H "Authorization: Bearer adk_…" -H "Content-Type: application/json" -d '{"events":[{"host":"srv-erp",
+"severity":"error","source":"sauvegarde","message":"backup failed: disk full"}]}' https://<serveur>/api/v1/device-events/ingest`.
 
 ### 6.5 Maintenance
 
@@ -998,7 +1066,8 @@ maintenance sur chacune d'elles.
    facultatif : par exemple « les serveurs et VM étiquetés *prod* du site de Lyon » vers l'équipe système, « les
    commutateurs et pare-feu » vers l'équipe réseau), gravité minimale, événements (ouverture,
    aggravation, résolution, **acquittement** avec son commentaire, **réouverture**, **collecteur injoignable**,
-   **échéance d'un contrat**, **objectif de service menacé ou manqué** § 6.7), canaux, rappel tant qu'une alerte reste
+   **échéance d'un contrat**, **objectif de service menacé ou manqué** § 6.7, **nouvel élément découvert** § 5.6),
+   canaux, rappel tant qu'une alerte reste
    ouverte.
    - **Délai d'envoi** : l'ouverture n'est annoncée qu'après N minutes, et pas du tout si l'alerte est résolue
      entre-temps (micro-coupures filtrées). Acquittée entre-temps, elle attend : elle part si l'acquittement est retiré
@@ -1078,7 +1147,11 @@ au-delà de 35 jours), avec sa **tendance par jour**. Avec un **seuil** (100 pou
 seuil* donne la saturation prévue par la tendance (0 : déjà atteint). Bouton **CSV** pour Excel.
 
 **Historique d'une mesure** : sur la fiche d'un élément, onglet *Supervision*, l'icône de téléchargement d'un graphique
-exporte en CSV les points affichés (date UTC, moyenne, minimum, maximum) au pas du graphique.
+exporte en CSV les points affichés (date UTC, moyenne, minimum, maximum) au pas du graphique. À côté des périodes
+(*En direct*, 2 jours, 30 jours, 365 jours), **Dates** choisit début et fin (400 jours au plus, gardés dans l'adresse de
+la page) ; sélectionner une plage d'un graphique à la souris, ou **Ctrl + molette**, zoome (valeurs relues au pas de la
+nouvelle période) et **Retour** revient en arrière ; **Comparer** trace en pointillé la période précédente de même
+durée, ses valeurs dans l'infobulle.
 
 ### 6.8 Écrans muraux (salle de supervision, services)
 
@@ -1184,6 +1257,12 @@ reviennent à son retour. Les autres éléments ne changent pas de collecteur.
 S'il se tait plus de 2 minutes, il passe « Hors ligne », ses éléments en « Inconnu », et la règle « collecteur » prévient
 l'astreinte.
 
+**Coupure du lien** : le collecteur continue de sonder et garde ses résultats, en mémoire puis sur son disque (dossier
+`outbox` de son dossier de données, 1 Go au plus : environ 3 jours pour 3 000 éléments sondés chaque minute, les plus
+anciens abandonnés ensuite), même s'il redémarre entre-temps. Au retour du lien, il les envoie dans l'ordre et le serveur
+les enregistre à leur heure : les graphiques n'ont pas de trou. Les traps, messages syslog et flux reçus pendant la
+coupure restent en mémoire seulement.
+
 ### 6.10 Scripts : capteurs personnalisés
 
 Les capteurs **EXE/Script** et **EXE/Script Advanced** de PRTG, et les **plugins Nagios**, tournent **sans
@@ -1281,10 +1360,15 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
 
 Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
 
-- **API REST (valeurs JSON)** : méthode (GET, POST, PUT, PATCH), en-têtes, corps, codes attendus (200-299 par défaut),
-  texte attendu. Ajoutez une mesure par valeur à lire : `rest.file_attente` et son **chemin JSON**
+- **API REST (JSON, Prometheus)** : méthode (GET, POST, PUT, PATCH), en-têtes, corps, codes attendus (200-299 par
+  défaut), texte attendu. Ajoutez une mesure par valeur à lire : `rest.file_attente` et son **chemin JSON**
   (`data.queues[0].size` ; `items.#` donne la longueur d'une liste), avec ses seuils, ou des états par valeur. Un
   identifiant « Utilisateur et mot de passe » (authentification de base) ou « Jeton (Bearer) » est facultatif.
+  **Page `/metrics` d'un exportateur Prometheus** (node_exporter, windows_exporter, une application) : adresse
+  `http://<hôte>:9100/metrics`, et à la place du chemin un **sélecteur** : `node_load1`, ou
+  `node_filesystem_avail_bytes{fstype!="tmpfs"}` (étiquettes `="…"` ou `!="…"`). Un sélecteur qui garde plusieurs
+  séries en donne une par jeu d'étiquettes (une ligne par point de montage, 500 au plus) ; type **compteur** pour les
+  totaux (`http_requests_total` : débit par seconde).
 - **Serveur DNS** : l'adresse de l'élément est le serveur interrogé directement ; nom à résoudre, type (A, AAAA, MX,
   PTR…), valeur attendue facultative (une adresse IP, un serveur de messagerie).
 - **Serveur de temps (NTP)** : décalage de l'horloge du serveur avec celle d'Adekio (avertissement à 500 ms, critique à
@@ -1325,7 +1409,8 @@ Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
   est gardé en mémoire : après un redémarrage du serveur, le capteur attend une période avant d'échouer.
 
 - **Serveur SMTP** (profil livré) : bannière (texte attendu facultatif, par exemple `ESMTP`), EHLO, STARTTLS quand le
-  serveur le propose, puis connexion si le capteur a un identifiant « Utilisateur et mot de passe ». Aucun message
+  serveur le propose, puis connexion si le capteur a un identifiant « Utilisateur et mot de passe » ou « Microsoft
+  Azure / Intune » (voir Microsoft 365 ci-dessous). Aucun message
   envoyé. Chiffrement : « STARTTLS si proposé » (défaut ; sans TLS, le mot de passe n'est **jamais** envoyé),
   « STARTTLS obligatoire », « TLS dès la connexion » (ports 465, 993, 995) ou « Aucun » (en clair, réseau de confiance
   seulement). Mesures : temps de réponse, jours avant l'expiration du certificat. Port 25 par défaut.
@@ -1335,6 +1420,13 @@ Paramètres > Supervision > Profils > **Nouveau profil**, protocole :
   message au sujet `[adekio-probe] …` est envoyé par le relais, attendu dans la boîte (toutes les 2 s, 60 s au plus par
   défaut), puis **supprimé** avec les restes d'un aller-retour précédent. Mesure `mail.roundtrip_ms` (bouton
   « Aller-retour » du profil). Utilisez une boîte dédiée : les autres messages ne sont jamais touchés.
+- **Microsoft 365 (OAuth2)** : Exchange Online refuse les mots de passe en IMAP, POP3 et SMTP. Donnez au capteur un
+  identifiant « Microsoft Azure / Intune » (application Entra ID avec la permission d'application
+  `IMAP.AccessAsApp`, `POP.AccessAsApp` ou `SMTP.SendAsApp` d'*Office 365 Exchange Online*, consentement de
+  l'administrateur, puis principal de service autorisé sur la boîte dans Exchange : `New-ServicePrincipal` et
+  `Add-MailboxPermission`) et renseignez **Boîte de l'application Microsoft 365** dans le profil (par défaut, l'adresse
+  de l'aller-retour). Serveurs : `outlook.office365.com` (IMAP 993, POP3 995, en TLS), `smtp.office365.com` (587,
+  STARTTLS).
 - **Scénario web (plusieurs étapes)** : un parcours rejoué dans l'ordre, cookies gardés (page de connexion,
   formulaire, page protégée, appel d'API). Chaque étape : adresse (`/login` suit l'adresse de l'élément, ou une URL
   complète), méthode, en-têtes, corps (formulaire `a=1&b=2` ou JSON), codes attendus, **texte attendu** et **texte
@@ -1396,20 +1488,26 @@ avertissement en nommant la mesure.
   charge de sortie, tension d'entrée ; « Remplacement de la batterie » pour APC.
 - **Hyper-V** : profil **Windows Hyper-V (WinRM)** (service vmms, charge de l'hyperviseur, machines
   virtuelles en santé critique ; classes de compteurs à confirmer avec « Tester maintenant »).
-- **VMware vSphere** : un profil de protocole **VMware vSphere (hôtes, datastores)** (Paramètres > Supervision >
-  Profils > Nouveau profil, mesures proposées : espace utilisé des datastores, processeur et mémoire des hôtes), un
-  identifiant « Utilisateur et mot de passe » (un compte vCenter en lecture seule suffit), puis un capteur sur l'élément
-  du **vCenter** (ou d'un ESXi seul) : chaque hôte allumé et chaque datastore accessible a sa série et ses seuils
-  (« datastore01 : 96.0 % (≥ 95 %) »). Le certificat d'un vCenter (VMCA) n'est pas vérifié par défaut.
+- **VMware vSphere** : un profil de protocole **VMware vSphere (hôtes, VM, datastores)** (Paramètres > Supervision >
+  Profils > Nouveau profil, mesures proposées : espace utilisé des datastores, processeur et mémoire des hôtes et des VM,
+  âge du plus ancien instantané, alarmes rouges et jaunes), un identifiant « Utilisateur et mot de passe » (un compte
+  vCenter en lecture seule suffit), puis un capteur sur l'élément du **vCenter** (ou d'un ESXi seul) : chaque hôte
+  allumé, chaque datastore accessible et chaque VM allumée a sa série et ses seuils (« datastore01 : 96.0 % (≥ 95 %) ») ;
+  une VM qui a des instantanés a l'âge du plus ancien (seuils proposés : 3 et 7 jours) ; les alarmes de vSphere
+  déclenchées et non acquittées sont comptées, le message nomme les éléments concernés. Le certificat d'un vCenter (VMCA)
+  n'est pas vérifié par défaut.
 - **Sauvegardes Veeam** (Backup & Replication v11 ou plus récent) : profil de protocole **Sauvegardes Veeam**,
   identifiant « Utilisateur et mot de passe » d'un compte qui a le rôle *Veeam Backup Viewer*, capteur sur l'élément du
   **serveur de sauvegarde** (API REST, port 9419, à ouvrir dans son pare-feu depuis le serveur Adekio ou le collecteur).
-  Chaque travail actif a sa série (0 réussi, 1 avertissement, 2 échec) : l'alerte nomme le travail en échec. Mesures
-  à ajouter au besoin : nombre de travaux en échec, en avertissement.
+  Chaque travail actif a sa série (0 réussi, 1 avertissement, 2 échec) : l'alerte nomme le travail en échec. Une autre
+  série par travail donne les heures depuis sa dernière sauvegarde réussie (seuils proposés : 26 h et 50 h ; pour un
+  travail hebdomadaire, relever les seuils de sa série). Mesures à ajouter au besoin : nombre de travaux en échec, en
+  avertissement.
 - **Proxmox VE** (profil livré) : un identifiant « Proxmox VE » (jeton d'API avec le rôle **PVEAuditor** sur « / »,
   Centre de données > Permissions > Jetons d'API), puis un capteur sur l'élément d'un **nœud** (port 8006) : chaque nœud
   (en ligne, processeur, mémoire), chaque stockage disponible (espace utilisé ; un stockage partagé, Ceph ou NFS, compté
-  une fois) a sa série et ses seuils ; VM et conteneurs démarrés et arrêtés. Un seul appel par sondage
+  une fois) a sa série et ses seuils ; VM et conteneurs démarrés et arrêtés ; processeur et mémoire de chaque VM ou
+  conteneur démarré (mesures à ajouter au profil livré : *Ajouter une mesure*). Un seul appel par sondage
   (`/cluster/resources`). Le certificat d'un nœud (signé par l'autorité du cluster) n'est pas vérifié par défaut.
 - **Docker** (profil livré) : capteur sur l'élément de la **machine hôte** (port 2376 en TLS, 2375 en HTTP, ou
   `unix:///var/run/docker.sock` sondé par un collecteur installé sur la machine) : chaque conteneur a sa série (démarré,
@@ -1758,6 +1856,17 @@ dépasse : moteur en retard, places de sondage toutes prises, écriture lente, b
 compteurs existent au format Prometheus (`GET /api/v1/system/metrics`, avec un jeton d'API d'un compte qui a
 `settings.manage`) pour un Grafana ou un autre outil de supervision.
 
+**Mesures des éléments dans Grafana** : une API de requête au format Prometheus est servie sous `/api/prom`. Dans
+Grafana : *Connections* > *Data sources* > *Prometheus*, adresse `https://<serveur>/api/prom`, en-tête HTTP personnalisé
+`Authorization` = `Bearer adk_…` (jeton d'API ; un compte de service en *Lecture seule* sur les bonnes entités : il ne
+lit que les éléments qu'il voit). Les mesures s'appellent `adekio_<mesure>` (`cpu.usage_pct` → `adekio_cpu_usage_pct`)
+avec les étiquettes de la série (`vol`, `sensor`, étiquettes Telegraf…) et de l'élément (`ci`, `ci_id`, `entity`,
+`class`). Langage : sélecteurs `=`, `!=`, `=~`, `!~` ; `sum`, `avg`, `min`, `max`, `count`, `topk`, `bottomk` avec
+`by (…)` ou `without (…)` ; `+ - * /` avec des nombres ; pas de `rate()` (les compteurs sont déjà en débit) ni d'autres
+fonctions. Une période longue lit les résumés de 5 min ou d'une heure selon le pas. Limites par requête : 5 000
+éléments, 5 000 séries par sélecteur, 5 millions de valeurs, 11 000 points par série. Les variables de tableau de bord
+(`label_values(adekio_cpu_usage_pct, ci)`) passent par les mêmes appels.
+
 Avant de dimensionner une installation, **mesurez la machine cible** avec le banc d'essai : il crée un parc simulé
 (équipements SNMP du mélange d'un site — routeur, pare-feu, commutateurs de 24 et 26 ports, serveurs, imprimantes,
 onduleurs, bornes, téléphones — avec toutes leurs interfaces, plus un capteur HTTP par élément), le sonde avec le vrai
@@ -1778,8 +1887,8 @@ qui contient d'autres éléments et efface ses données à la fin) :
 | `--json fichier` | rapport aussi en JSON ; `--profile dossier` : profils CPU, mémoire et attentes pour le support |
 
 Les équipements simulés écoutent en UDP sur des ports locaux à partir de 20161 (`--first-port`) : rien ne sort de la
-machine. Le rapport indique les sondages faits face aux attendus, les retards, le processeur et la mémoire d'Adekio, et
-l'espace disque des séries par jour. Il finit par « OK » ou par la liste de ce qui ne tient pas. Pour mesurer aussi
+machine. Le rapport indique les sondages faits face aux attendus, les retards, le processeur et la mémoire d'Adekio,
+l'espace disque des séries par jour et le volume qu'elles écrivent par minute (usure des disques). Il finit par « OK » ou par la liste de ce qui ne tient pas. Pour mesurer aussi
 les résumés 5 min et 1 h (ils sont calculés à la fermeture des fenêtres de 2 h), lancez-le plus de 2 h 10 :
 `--duration 2h30m --data <dossier>` (le dossier garde les séries pour en voir la taille).
 
