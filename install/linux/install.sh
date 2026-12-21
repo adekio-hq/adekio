@@ -354,6 +354,13 @@ step_wait() {
       echo "Administration of this machine: sudo adekio-admin"
       return 0
     fi
+    # No database yet (not installed, stopped, account refused): systemd restarts the service
+    # until it answers, so the installation is done and says so.
+    if (($(journalctl -u "$SERVICE" --since "$STARTED" --no-pager -q 2>/dev/null | grep -c "database not reachable yet") >= 4)); then
+      echo "warning: Adekio is installed, but its database does not answer yet (or refuses the account):" >&2
+      echo "the service starts by itself once it answers; see: journalctl -u $SERVICE -n 50" >&2
+      return 0
+    fi
     sleep 2
   done
   die "service not healthy after ${HEALTH_TIMEOUT_S}s; see: journalctl -u $SERVICE -n 50"

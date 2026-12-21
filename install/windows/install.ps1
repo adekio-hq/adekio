@@ -452,6 +452,14 @@ do {
         Write-Marker -Kind 'done'
         return
     }
+    # No database yet (not installed, stopped, account refused): the service keeps trying by
+    # itself (restarted on failure), so the installation is done and says so.
+    if ((Test-Path $LogPath) -and @(Get-Content $LogPath | Select-Object -Skip $logStart | Where-Object { $_ -match 'database not reachable yet' }).Count -ge 4) {
+        Write-Warning "Adekio is installed, but its database does not answer yet (or refuses the account): the service starts by itself once it answers. See $LogPath"
+        Write-Marker -Kind 'warning' -Value 'no-database'
+        Write-Marker -Kind 'done'
+        return
+    }
 } while ((Get-Date) -lt $deadline)
 if ($Collector) {
     Write-Warning "The collector runs but has not reached its server yet; see $LogPath"

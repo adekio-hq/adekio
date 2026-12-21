@@ -131,7 +131,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.9.2_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.3_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -199,7 +199,7 @@ retirer le collecteur, changer le port, la base de données, la connexion du col
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.9.2_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.3_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -246,7 +246,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.9.2_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.9.3_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh
 ```
 
@@ -280,7 +280,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.9.2
+ADEKIO_VERSION=1.9.3
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
