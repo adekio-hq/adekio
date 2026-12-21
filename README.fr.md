@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://adekio.fr">Site</a> &nbsp;·&nbsp;
   <a href="https://github.com/adekio-hq/adekio/releases/latest">Télécharger</a> &nbsp;·&nbsp;
-  <a href="docs/GUIDE-POC.md">Guide d'installation</a> &nbsp;·&nbsp;
+  <a href="https://adekio.fr/docs/">Guide d'installation</a> &nbsp;·&nbsp;
   <a href="https://adekio.fr/tarifs">Tarifs</a> &nbsp;·&nbsp;
   <a href="README.md">English</a>
 </p>
@@ -69,7 +69,7 @@
 ## Installer
 
 Téléchargez le fichier de votre système dans la [dernière version](https://github.com/adekio-hq/adekio/releases/latest),
-puis suivez le [guide d'installation](docs/GUIDE-POC.md) pour la base de données et la prise en main.
+puis suivez le [guide d'installation](https://adekio.fr/docs/) pour la base de données et la prise en main.
 
 **Windows Server** (2019, 2022, 2025) : lancez **`Adekio-Setup-<version>.exe`**. L'assistant installe le serveur et,
 si besoin, un collecteur ; relancé sur une machine déjà installée, il propose *Mettre à jour*, *Modifier* ou

@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://adekio.fr">Website</a> &nbsp;·&nbsp;
   <a href="https://github.com/adekio-hq/adekio/releases/latest">Download</a> &nbsp;·&nbsp;
-  <a href="docs/GUIDE-POC.md">Installation guide</a> &nbsp;·&nbsp;
+  <a href="https://adekio.fr/en/docs/">Installation guide</a> &nbsp;·&nbsp;
   <a href="https://adekio.fr/tarifs">Pricing</a> &nbsp;·&nbsp;
   <a href="README.fr.md">Français</a>
 </p>
@@ -69,7 +69,7 @@
 ## Install
 
 Download the file for your system from the [latest release](https://github.com/adekio-hq/adekio/releases/latest),
-then follow the [installation guide](docs/GUIDE-POC.md) (French) for the database and the first steps.
+then follow the [installation guide](https://adekio.fr/en/docs/) for the database and the first steps.
 
 **Windows Server** (2019, 2022, 2025): run **`Adekio-Setup-<version>.exe`**. The wizard installs the server and, if
 needed, a collector; run again on an installed machine, it offers *Update*, *Modify* or *Uninstall*.

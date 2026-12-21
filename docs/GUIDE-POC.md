@@ -110,8 +110,8 @@ Pour chaque version :
 | Fichier | Contenu |
 |---|---|
 | `Adekio-Setup-<version>.exe` | assistant d'installation Windows : installe, met à jour, modifie ou désinstalle |
-| `adekio_<version>_windows_amd64.zip` | `adekio.exe`, `install.ps1` (installation sans questions), `config.example.yaml`, README, ce guide |
-| `adekio_<version>_linux_amd64.tar.gz` (ou `arm64`) | `adekio`, `install.sh`, unités systemd, `config.example.yaml`, README, ce guide |
+| `adekio_<version>_windows_amd64.zip` | `Adekio-Setup.exe` (assistant), `adekio.exe` (un double clic ouvre l'assistant), `install.ps1` (installation sans questions), `config.example.yaml`, README |
+| `adekio_<version>_linux_amd64.tar.gz` (ou `arm64`) | `adekio`, `install.sh`, unités systemd, `config.example.yaml`, README |
 | `checksums.txt`, `checksums.txt.asc` | sommes SHA-256 et leur signature |
 | `adekio-release.asc` | clé publique de publication |
 
@@ -131,7 +131,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.9.1_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.2_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -151,7 +151,8 @@ Toutes les commandes se lancent dans **Windows PowerShell en administrateur**. D
 
 **Option 1 : PostgreSQL 17 (recommandé).** Installez PostgreSQL 17 pour Windows (programme d'installation EDB,
 <https://www.postgresql.org/download/windows/>), en gardant le port 5432 et en notant le mot de passe de `postgres`.
-Créez ensuite le compte et la base d'Adekio :
+L'assistant (étape 2) crée la base et son compte avec le compte `postgres` ; pour les préparer à la main (case
+*Créer la base et son compte* décochée) :
 
 ```powershell
 $psql = "C:\Program Files\PostgreSQL\17\bin\psql.exe"
@@ -164,10 +165,11 @@ URL à retenir : `postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode
 **Option 2 : SQL Server 2022 (Express convient au PoC).** À l'installation, choisissez l'authentification **mixte**.
 SQL Server Express n'écoute pas en TCP par défaut : dans *SQL Server Configuration Manager* > *Configuration du réseau
 SQL Server* > *Protocoles pour SQLEXPRESS* > *TCP/IP* : **Activé** ; onglet *Adresses* > *IPAll* : *Ports dynamiques
-TCP* vide, *Port TCP* = `1433` ; puis redémarrez le service SQL Server. Créez le compte et la base :
+TCP* vide, *Port TCP* = `1433` ; puis redémarrez le service SQL Server. L'assistant crée la base et son compte avec
+l'authentification Windows de l'administrateur qui le lance (ou `sa`) ; à la main :
 
 ```powershell
-sqlcmd -S localhost\SQLEXPRESS -E -Q "CREATE LOGIN adekio WITH PASSWORD = '<mot-de-passe>'; CREATE DATABASE adekio;"
+sqlcmd -S localhost\SQLEXPRESS -E -Q "CREATE LOGIN adekio WITH PASSWORD = '<mot-de-passe>'; CREATE DATABASE adekio; ALTER DATABASE adekio SET READ_COMMITTED_SNAPSHOT ON;"
 sqlcmd -S localhost\SQLEXPRESS -E -d adekio -Q "CREATE USER adekio FOR LOGIN adekio; ALTER ROLE db_owner ADD MEMBER adekio;"
 ```
 
@@ -180,8 +182,11 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 Lancez **`Adekio-Setup-<version>.exe`** (Windows demande l'accord d'un administrateur). L'assistant, en français ou
 en anglais selon la langue de Windows, fait accepter la licence, choisir le **serveur** (et, si besoin, un collecteur
-sur la même machine), puis demande la base de données — type, serveur, port, base, compte, mot de passe — et la teste
-avec **Tester la connexion** (un échec est expliqué : aucune base ne répond, mot de passe refusé, base inexistante) ;
+sur la même machine), puis demande la base de données — type, serveur, port, base — et, avec **Créer la base et son
+compte** (coché pour une nouvelle installation), un compte administrateur de la base (`postgres`, `root` ; vide pour
+l'authentification Windows de SQL Server) : il crée la base et un compte du même nom au mot de passe tiré au hasard ; le
+compte administrateur n'est gardé nulle part. **Tester la connexion** explique un échec (aucune base ne répond, mot de
+passe refusé, compte sans le droit de créer une base) ;
 ensuite le port de la console (8080), l'ouverture du pare-feu et les dossiers du programme et des données. Il installe en
 montrant chaque étape, puis affiche l'adresse de la console et le **mot de passe provisoire** du compte `admin`
 (bouton *Copier*) ; le journal de l'installation est dans `%TEMP%\Adekio-Setup-<date>.log`.
@@ -194,7 +199,7 @@ retirer le collecteur, changer le port, la base de données, la connexion du col
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.9.1_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.2_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -241,7 +246,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.9.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.9.2_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh
 ```
 
@@ -275,7 +280,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.9.1
+ADEKIO_VERSION=1.9.2
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
