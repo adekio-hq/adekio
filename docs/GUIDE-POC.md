@@ -109,7 +109,8 @@ Pour chaque version :
 
 | Fichier | Contenu |
 |---|---|
-| `adekio_<version>_windows_amd64.zip` | `adekio.exe`, `install.ps1`, `config.example.yaml`, README, ce guide |
+| `Adekio-Setup-<version>.exe` | assistant d'installation Windows : installe, met à jour, modifie ou désinstalle |
+| `adekio_<version>_windows_amd64.zip` | `adekio.exe`, `install.ps1` (installation sans questions), `config.example.yaml`, README, ce guide |
 | `adekio_<version>_linux_amd64.tar.gz` (ou `arm64`) | `adekio`, `install.sh`, unités systemd, `config.example.yaml`, README, ce guide |
 | `checksums.txt`, `checksums.txt.asc` | sommes SHA-256 et leur signature |
 | `adekio-release.asc` | clé publique de publication |
@@ -130,7 +131,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.9.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.1_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -177,22 +178,29 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 #### Étape 2 — Adekio
 
+Lancez **`Adekio-Setup-<version>.exe`** (Windows demande l'accord d'un administrateur). L'assistant, en français ou
+en anglais selon la langue de Windows, fait accepter la licence, choisir le **serveur** (et, si besoin, un collecteur
+sur la même machine), puis demande la base de données — type, serveur, port, base, compte, mot de passe — et la teste
+avec **Tester la connexion** (un échec est expliqué : aucune base ne répond, mot de passe refusé, base inexistante) ;
+ensuite le port de la console (8080), l'ouverture du pare-feu et les dossiers du programme et des données. Il installe en
+montrant chaque étape, puis affiche l'adresse de la console et le **mot de passe provisoire** du compte `admin`
+(bouton *Copier*) ; le journal de l'installation est dans `%TEMP%\Adekio-Setup-<date>.log`.
+
+Relancé sur une machine déjà installée, ou depuis *Paramètres > Applications > Adekio*, l'assistant propose **Mettre à
+jour** (grisé, avec la raison, quand il contient la même version ou une plus ancienne), **Modifier** (ajouter ou
+retirer le collecteur, changer le port, la base de données, la connexion du collecteur) et **Désinstaller**.
+
+**Sans assistant** (scripts, déploiement automatisé), depuis l'archive zip :
+
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.9.0_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.1_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
 ```
 
-Pour garder le mot de passe hors de l'historique de PowerShell : `$env:ADEKIO_DATABASE_URL = Read-Host 'Adresse de la
-base'` puis `.\install.ps1` sans `-DatabaseUrl` (de même `ADEKIO_COLLECTOR_TOKEN` pour `-Token` ; sous Linux,
-`read -rs ADEKIO_DATABASE_URL; export ADEKIO_DATABASE_URL` puis `sudo -E ./install.sh`). Le dossier de données est
-verrouillé (propriétaire : Administrateurs ; accès : SYSTEM, Administrateurs, compte du service) avant que la
-configuration y soit écrite. Sans certificat (`server.tls`), mots de passe et cookie de session circulent en clair :
-activez HTTPS avant d'ouvrir le port au-delà du poste.
-
-Le script :
+L'assistant comme le script (l'assistant lance le script) :
 
 - copie `adekio.exe` dans `C:\Program Files\Adekio` ;
 - crée `C:\ProgramData\Adekio\config.yaml` (configuration) et les données (mesures, clé `secret.key`, journaux dans
@@ -202,7 +210,9 @@ Le script :
 - ouvre le port TCP 8080 dans le pare-feu, **pour les profils réseau Domaine et Privé seulement** ;
 - attend que le serveur réponde, puis affiche l'adresse et l'emplacement du mot de passe initial.
 
-Options utiles : `-Port 8443`, `-NoFirewall`, `-DataDir D:\Adekio`, `-BinaryPath <chemin>`.
+Options utiles du script : `-Port 8443`, `-NoFirewall`, `-DataDir D:\Adekio`, `-BinaryPath <chemin>` ; une version plus
+ancienne que celle installée est refusée (`-AllowDowngrade` pour forcer, après avoir restauré la sauvegarde de cette
+version).
 
 > Si la page n'est pas joignable depuis un autre poste, la VM est souvent sur un réseau « Public » :
 > `Get-NetConnectionProfile` pour le voir, `Set-NetConnectionProfile -InterfaceAlias Ethernet -NetworkCategory Private`
@@ -231,15 +241,28 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.9.0_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
-sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
+mkdir -p ~/adekio && tar xzf adekio_1.9.1_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+sudo ./install.sh
 ```
+
+Sans option, le script **guide l'installation** dans le terminal (français ou anglais selon la langue du système,
+`--lang` pour choisir) : licence, composants (serveur, collecteur ou les deux), base de données testée avant de
+continuer — avec PostgreSQL sur la même machine, il propose de **créer lui-même le compte et la base** (mot de passe
+généré : les deux commandes `CREATE` de l'étape 1 deviennent inutiles) —, port de la console et ouverture du pare-feu
+(`ufw` ou `firewalld`), récapitulatif, puis chaque étape avec son résultat. Il termine par l'adresse de la console et le
+mot de passe provisoire d'`admin` ; le détail est dans `/var/log/adekio-install.log`. Relancé sur une machine déjà
+installée, il propose **Mettre à jour** (indisponible, avec la raison, si l'archive n'est pas plus récente),
+**Modifier** (port, base de données, connexion du collecteur, ajout ou retrait d'un composant) et **Désinstaller**.
+
+Sans questions (scripts) : `sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'`
+(et `--open-firewall` pour ouvrir le port) ; une mise à jour sans questions : `sudo ./install.sh --yes`.
 
 Le script crée l'utilisateur système `adekio`, installe le programme dans `/opt/adekio/bin`, la configuration dans
 `/etc/adekio/config.yaml`, les données dans `/var/lib/adekio`, et le service systemd durci **adekio** (seuls droits
-accordés : le ping et l'écoute sur un port inférieur à 1024). Il attend que le serveur réponde. Options : `--port 8443`, `--binary <chemin>`.
+accordés : le ping et l'écoute sur un port inférieur à 1024). Il attend que le serveur réponde. Options : `--port 8443`, `--binary <chemin>`, `--allow-downgrade` (une version plus
+ancienne que celle installée est refusée sans elle).
 
-Pare-feu : `sudo ufw allow 8080/tcp` (RHEL : `sudo firewall-cmd --permanent --add-port=8080/tcp && sudo firewall-cmd --reload`).
+Pare-feu, si l'installation guidée ne l'a pas ouvert : `sudo ufw allow 8080/tcp` (RHEL : `sudo firewall-cmd --permanent --add-port=8080/tcp && sudo firewall-cmd --reload`).
 
 État et journaux : `systemctl status adekio`, `journalctl -u adekio -f`.
 
@@ -252,7 +275,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.9.0
+ADEKIO_VERSION=1.9.1
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -1224,7 +1247,9 @@ widget *Statut des services* fait partie de l'édition Entreprise (sans licence,
 
 Pour un réseau que le serveur n'atteint pas (biomédical, industriel, DMZ, autre site) : **Paramètres > Collecteurs** >
 *Nouveau collecteur* (nom, entité servie). Le jeton et les **commandes d'installation** Windows, Linux et Docker
-s'affichent une fois. Sur une machine de ce réseau, avec la même version d'Adekio :
+s'affichent une fois. Sur une machine de ce réseau, avec la même version d'Adekio, lancez `Adekio-Setup-<version>.exe`
+(Windows) ou `sudo ./install.sh` (Linux), choisissez le **collecteur distant** et collez l'adresse et le jeton ; ou bien,
+sans questions :
 
 ```powershell
 .\install.ps1 -Collector -ServerUrl "https://adekio.poc.local:8080" -Token "adkc_…" -CaFile .\cert.pem
@@ -1750,11 +1775,12 @@ configuration, puis restaurer.
 
 ### 8.2 Mettre à jour
 
-Sauvegardez, puis relancez le script d'installation de la **nouvelle** archive (sans `-DatabaseUrl` /
-`--database-url` : la configuration existante est gardée ; sous Windows, répétez `-InstallDir` / `-DataDir` s'ils
-avaient été changés) ; le schéma de la base est migré au démarrage. Docker : changez
+Sauvegardez, puis lancez l'installation de la **nouvelle** version — `Adekio-Setup-<version>.exe` sous Windows,
+`sudo ./install.sh` de la nouvelle archive sous Linux — et choisissez **Mettre à jour** : la configuration existante est
+gardée et le schéma de la base est migré au démarrage. Sans questions : `.\install.ps1` sans `-DatabaseUrl` (répétez
+`-InstallDir` / `-DataDir` s'ils avaient été changés) ou `sudo ./install.sh --yes`. Docker : changez
 `ADEKIO_VERSION` dans `.env`, puis `docker compose pull && docker compose up -d`. Collecteurs : même version que le
-serveur, même commande avec `-Collector` / `--collector`.
+serveur, même assistant (ou `-Collector` / `--collector --yes`).
 
 **Depuis la console (à partir de la version 1.2)** : **Paramètres > Mise à jour** (administrateurs de la plateforme).
 Le serveur cherche aussi une nouvelle version chaque jour (depuis la 1.8.1) et l'annonce aux administrateurs à leur
@@ -1814,6 +1840,15 @@ retirez-lui la ligne *Configurations réseau* si ce n'est pas voulu.
 
 ### 8.3 Dépanner
 
+**Vue d'administration de la machine** (premier réflexe quand la console ne répond pas) : menu Démarrer > *Adekio -
+Administration* sous Windows (installé par l'assistant), `sudo adekio-admin` sous Linux, ou `adekio admin` en
+administrateur (`--once` pour écrire l'état une fois). Elle montre, pour le serveur et le collecteur de la machine :
+service (démarré depuis, PID, redémarrages), version, réponse de la console, base, mémoire, disque, tailles des données,
+dernière et prochaine sauvegarde, service et dernier résultat de mise à jour, certificat HTTPS, mot de passe provisoire
+en attente, liaison du collecteur et dernières lignes du journal (en couleur : vert, orange, rouge) ; et permet de
+redémarrer, arrêter ou démarrer le service, tester la base, sauvegarder, écrire le paquet de diagnostic et redonner un
+mot de passe provisoire au compte `admin`.
+
 | Symptôme | Que faire |
 |---|---|
 | Page inaccessible depuis un autre poste | pare-feu de la VM (profil réseau Windows « Public », `ufw`, `firewalld`) ; `adekio healthcheck` sur le serveur |
@@ -1833,6 +1868,11 @@ identifiants enregistrés. Il nomme vos éléments et adresses : le relire avant
 l'interface est inscrit au journal d'audit.
 
 ### 8.4 Désinstaller
+
+Relancez l'installation et choisissez **Désinstaller** (Windows : aussi *Paramètres > Applications > Adekio >
+Désinstaller*) : services, programme, règle de pare-feu et entrée des applications sont retirés ; la configuration et
+les données sont gardées, sauf si vous cochez leur suppression. Pour ne retirer que le collecteur ou le serveur :
+**Modifier**. Sans questions :
 
 ```powershell
 .\install.ps1 -Uninstall            # garde la configuration et les données ; -Purge les supprime aussi

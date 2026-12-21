@@ -68,23 +68,21 @@
 
 ## Install
 
-Download the archive for your system from the [latest release](https://github.com/adekio-hq/adekio/releases/latest),
+Download the file for your system from the [latest release](https://github.com/adekio-hq/adekio/releases/latest),
 then follow the [installation guide](docs/GUIDE-POC.md) (French) for the database and the first steps.
 
-**Linux** (x86-64 or ARM64, systemd)
+**Windows Server** (2019, 2022, 2025): run **`Adekio-Setup-<version>.exe`**. The wizard installs the server and, if
+needed, a collector; run again on an installed machine, it offers *Update*, *Modify* or *Uninstall*.
+
+**Linux** (x86-64 or ARM64, systemd): guided installation in the terminal.
 
 ```sh
 tar xzf adekio_<version>_linux_amd64.tar.gz
-sudo ./install.sh --database-url 'postgres://adekio:<password>@127.0.0.1:5432/adekio?sslmode=disable'
+sudo ./install.sh
 ```
 
-**Windows Server** (2019, 2022, 2025, in PowerShell as administrator)
-
-```powershell
-Expand-Archive .\adekio_<version>_windows_amd64.zip -DestinationPath C:\Install\adekio
-cd C:\Install\adekio; Unblock-File -Path .\*
-.\install.ps1 -DatabaseUrl 'postgres://adekio:<password>@127.0.0.1:5432/adekio?sslmode=disable'
-```
+Without questions (automated deployment): `sudo ./install.sh --database-url 'postgres://…'` on Linux,
+`.\install.ps1 -DatabaseUrl 'postgres://…'` from the zip archive on Windows.
 
 **Docker** (with PostgreSQL, files in [`install/docker`](install/docker))
 
@@ -94,8 +92,8 @@ docker compose up -d
 docker compose exec adekio /usr/local/bin/adekio user reset-password admin
 ```
 
-Then open `http://<server>:8080` and sign in as `admin`. The installer shows where the temporary password is; you
-choose your own at the first sign-in.
+Then open `http://<server>:8080` and sign in as `admin`. The installer shows the temporary password; you choose your
+own at the first sign-in.
 
 ## Requirements
 

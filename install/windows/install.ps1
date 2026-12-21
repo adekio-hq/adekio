@@ -7,7 +7,11 @@
     The server runs under the virtual account "NT SERVICE\Adekio" (no password, least
     privilege), starts in delayed-automatic mode (a local SQL Server starts first) and is
     restarted automatically on failure. Re-running the script upgrades the binary and keeps
-    the existing configuration. Compatible with Windows PowerShell 5.1.
+    the existing configuration; it refuses an older version than the installed one unless
+    -AllowDowngrade is given. Compatible with Windows PowerShell 5.1.
+
+    The installation program (Adekio-Setup-<version>.exe) runs this script with -Progress: it then
+    also prints lines "##adekio:<kind>:<value>" (steps, address, errors) that it reads.
 
     With -Collector, a remote collector is installed instead: service "AdekioCollector" under
     "NT SERVICE\AdekioCollector", its own folders, no inbound port. Its server address and token
@@ -43,11 +47,27 @@ param(
     [switch]$AllowHttp,
     [switch]$NoFirewall,
     [switch]$Uninstall,
-    [switch]$Purge
+    [switch]$Purge,
+    [switch]$AllowDowngrade,
+    [switch]$Progress
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+# Progress lines for the installation program: ##adekio:<kind>:<value>, on one line.
+function Write-Marker {
+    param([Parameter(Mandatory)][string]$Kind, [string]$Value = '')
+    if ($Progress) {
+        Write-Host ('##adekio:{0}:{1}' -f $Kind, ($Value -replace '[\r\n]+', ' '))
+    }
+}
+
+# Any terminating error is also reported to the installation program, then ends the script.
+trap {
+    Write-Marker -Kind 'error' -Value $_.Exception.Message
+    break
+}
 
 # Secrets may come from the environment rather than the command line (kept in the history).
 if (-not $DatabaseUrl -and $env:ADEKIO_DATABASE_URL) { $DatabaseUrl = $env:ADEKIO_DATABASE_URL }
@@ -121,6 +141,68 @@ function Invoke-Adekio {
     return $LASTEXITCODE
 }
 
+# Version printed by an adekio program ("adekio 1.9.1 (commit ...)"), empty if unknown.
+function Get-AdekioVersion {
+    param([Parameter(Mandatory)][string]$Path)
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & $Path version 2>$null
+    } catch {
+        return ''
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($LASTEXITCODE -ne 0 -or -not $out) { return '' }
+    $fields = "$out" -split '\s+'
+    if ($fields.Count -ge 2 -and $fields[0] -eq 'adekio') { return $fields[1] }
+    return ''
+}
+
+# Orders two release versions (1.9.1, 1.9.1-rc.2) as semantic versions: -1, 0 or 1. A version
+# that does not parse (development build) compares equal: never a downgrade.
+function Compare-AdekioVersion {
+    param([string]$A, [string]$B)
+    $re = '^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.]+))?$'
+    $ma = [regex]::Match($A, $re)
+    $mb = [regex]::Match($B, $re)
+    if (-not $ma.Success -or -not $mb.Success) { return 0 }
+    for ($i = 1; $i -le 3; $i++) {
+        $x = [int64]$ma.Groups[$i].Value
+        $y = [int64]$mb.Groups[$i].Value
+        if ($x -lt $y) { return -1 }
+        if ($x -gt $y) { return 1 }
+    }
+    $pa = $ma.Groups[4].Value
+    $pb = $mb.Groups[4].Value
+    if ($pa -eq $pb) { return 0 }
+    if (-not $pa) { return 1 }
+    if (-not $pb) { return -1 }
+    $ia = $pa.Split('.')
+    $ib = $pb.Split('.')
+    for ($i = 0; $i -lt [Math]::Min($ia.Count, $ib.Count); $i++) {
+        $na = 0L
+        $nb = 0L
+        $da = [int64]::TryParse($ia[$i], [ref]$na)
+        $db = [int64]::TryParse($ib[$i], [ref]$nb)
+        if ($da -and $db) {
+            if ($na -lt $nb) { return -1 }
+            if ($na -gt $nb) { return 1 }
+        } elseif ($da) {
+            return -1
+        } elseif ($db) {
+            return 1
+        } else {
+            $c = [string]::CompareOrdinal($ia[$i], $ib[$i])
+            if ($c -lt 0) { return -1 }
+            if ($c -gt 0) { return 1 }
+        }
+    }
+    if ($ia.Count -lt $ib.Count) { return -1 }
+    if ($ia.Count -gt $ib.Count) { return 1 }
+    return 0
+}
+
 function Write-Config {
     param([Parameter(Mandatory)][string]$Content)
     [System.IO.File]::WriteAllText($ConfigPath, $Content, (New-Object System.Text.UTF8Encoding($false)))
@@ -128,7 +210,9 @@ function Write-Config {
 
 # ---- Uninstall -----------------------------------------------------------------
 if ($Uninstall) {
+    Write-Marker -Kind 'step' -Value 'stop'
     Stop-AdekioService
+    Write-Marker -Kind 'step' -Value 'remove'
     if (Get-Service -Name $UpdaterName -ErrorAction SilentlyContinue) {
         Invoke-Sc -Arguments @('delete', $UpdaterName)
         Write-Host "Service $UpdaterName removed."
@@ -144,6 +228,7 @@ if ($Uninstall) {
         Remove-Item -Path $InstallDir -Recurse -Force
     }
     if ($Purge) {
+        Write-Marker -Kind 'step' -Value 'purge'
         if (Test-Path $DataDir) {
             Remove-Item -Path $DataDir -Recurse -Force
         }
@@ -151,6 +236,7 @@ if ($Uninstall) {
     } else {
         Write-Host "$DisplayName removed. Kept $DataDir (use -Purge to delete configuration and data)."
     }
+    Write-Marker -Kind 'done'
     return
 }
 
@@ -177,7 +263,28 @@ if ($Collector) {
     }
 }
 
+# Upgrade of the server: without -Port, the port of the existing configuration is kept (firewall
+# rule and address shown at the end).
+if (-not $Collector -and -not $PSBoundParameters.ContainsKey('Port') -and (Test-Path $ConfigPath)) {
+    $match = Select-String -Path $ConfigPath -Pattern '^\s+address:\s*"?[^:"\s]*:(\d+)"?' | Select-Object -First 1
+    if ($match) { $Port = [int]$match.Matches[0].Groups[1].Value }
+}
+
+# An older version than the installed one may not suit the database, already updated by the
+# newer one: refused unless asked for.
+$newVersion = Get-AdekioVersion -Path $BinaryPath
+if (Test-Path $ExePath -PathType Leaf) {
+    $installedVersion = Get-AdekioVersion -Path $ExePath
+    if ($installedVersion -and $newVersion -and (Compare-AdekioVersion $newVersion $installedVersion) -lt 0) {
+        if (-not $AllowDowngrade) {
+            throw "Version $newVersion is older than the installed version $installedVersion (the database may no longer suit it): use -AllowDowngrade to install it anyway."
+        }
+        Write-Warning "Installing version $newVersion over the newer version $installedVersion (-AllowDowngrade)."
+    }
+}
+
 # 1. Binary.
+Write-Marker -Kind 'step' -Value 'binary'
 Stop-AdekioService
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item -Path $BinaryPath -Destination $ExePath -Force
@@ -185,6 +292,7 @@ Write-Host "Installed $ExePath"
 
 # 2. Data directory and configuration: created once and never overwritten, except the
 #    connection of a collector given again (new token).
+Write-Marker -Kind 'step' -Value 'config'
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 # Locked before anything is written to it (database password, collector token): owned by the
 # Administrators, even if a local user created it beforehand, and readable by SYSTEM and the
@@ -241,6 +349,7 @@ log:
 }
 
 # 3. Validate the configuration before touching the service.
+Write-Marker -Kind 'step' -Value 'check'
 Write-Host 'Checking configuration:'
 $checkArgs = if ($Collector) { @('collector', '--check', '--config', $ConfigPath) } else { @('check', '--config', $ConfigPath) }
 if ((Invoke-Adekio -Arguments $checkArgs) -ne 0) {
@@ -248,6 +357,7 @@ if ((Invoke-Adekio -Arguments $checkArgs) -ne 0) {
 }
 
 # 4. Service. The binary path contains quotes, so it is set through .NET/CIM, not sc.exe.
+Write-Marker -Kind 'step' -Value 'service'
 $command = if ($Collector) { 'collector' } else { 'serve' }
 $binPath = "`"$ExePath`" $command --config `"$ConfigPath`""
 $description = if ($Collector) { 'Adekio remote collector: polls and discovers an isolated network for the Adekio server' } else { 'Adekio CMDB and network monitoring' }
@@ -271,6 +381,7 @@ Invoke-Sc -Arguments @('failureflag', $ServiceName, '1')
 # 4b. Updater. It checks the signed release, replaces the program, restarts the service and puts
 #     the previous program back if the new one does not start; it restarts itself on the new
 #     program (exit code 1, then the recovery actions).
+Write-Marker -Kind 'step' -Value 'updater'
 $startWait = if ($Collector) { '5m' } else { '15m' }
 if ((Invoke-Adekio -Arguments @('update', 'setup', '--service', $ServiceName, '--data-dir', $DataDir, '--wait', $startWait) -Quiet) -ne 0) {
     throw 'Setting up the updater failed.'
@@ -293,6 +404,7 @@ Invoke-Sc -Arguments @('failureflag', $UpdaterName, '1')
 
 # 5. Permissions: only SYSTEM, Administrators and the service account can access the data
 #    directory (it holds the configuration: database password, collector token).
+Write-Marker -Kind 'step' -Value 'permissions'
 & icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "${ServiceAccount}:(OI)(CI)M" /Q | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw "icacls failed on $DataDir"
@@ -301,6 +413,7 @@ if ($LASTEXITCODE -ne 0) {
 # 6. Firewall (server only; a collector only makes outgoing connections): domain and private
 #    networks only.
 if (-not $Collector -and -not $NoFirewall) {
+    Write-Marker -Kind 'step' -Value 'firewall'
     Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     New-NetFirewallRule -DisplayName $FirewallRule -Direction Inbound -Action Allow -Protocol TCP `
         -LocalPort $Port -Program $ExePath -Profile Domain, Private | Out-Null
@@ -308,6 +421,7 @@ if (-not $Collector -and -not $NoFirewall) {
 }
 
 # 7. Start and wait until the server answers, or the collector reaches its server.
+Write-Marker -Kind 'step' -Value 'start'
 $logStart = 0
 if (Test-Path $LogPath) { $logStart = @(Get-Content $LogPath).Count }
 Start-Service -Name $ServiceName
@@ -318,6 +432,7 @@ do {
     if ($Collector) {
         if ((Test-Path $LogPath) -and (@(Get-Content $LogPath | Select-Object -Skip $logStart) -match 'connected to the server')) {
             Write-Host 'Adekio collector is running and connected to its server.'
+            Write-Marker -Kind 'done'
             return
         }
         if ((Get-AdekioService).Status -eq 'Stopped') {
@@ -327,16 +442,21 @@ do {
     }
     if ((Invoke-Adekio -Arguments @('healthcheck', '--config', $ConfigPath) -Quiet) -eq 0) {
         Write-Host "Adekio is running: http://$($env:COMPUTERNAME):$Port"
+        Write-Marker -Kind 'url' -Value "http://$($env:COMPUTERNAME):$Port"
         $initial = Join-Path $DataDir 'initial-admin-password.txt'
         if (Test-Path $initial) {
             Write-Host "First sign-in: user admin, temporary password in $initial"
             Write-Host '(readable by administrators only; to change at the first sign-in, then the file is deleted)'
+            Write-Marker -Kind 'initial-password' -Value $initial
         }
+        Write-Marker -Kind 'done'
         return
     }
 } while ((Get-Date) -lt $deadline)
 if ($Collector) {
     Write-Warning "The collector runs but has not reached its server yet; see $LogPath"
+    Write-Marker -Kind 'warning' -Value 'not-connected'
+    Write-Marker -Kind 'done'
     return
 }
 throw "Service not healthy after $HealthTimeoutSeconds s; see $LogPath"

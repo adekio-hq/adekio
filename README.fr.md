@@ -68,23 +68,22 @@
 
 ## Installer
 
-Téléchargez l'archive de votre système dans la [dernière version](https://github.com/adekio-hq/adekio/releases/latest),
+Téléchargez le fichier de votre système dans la [dernière version](https://github.com/adekio-hq/adekio/releases/latest),
 puis suivez le [guide d'installation](docs/GUIDE-POC.md) pour la base de données et la prise en main.
 
-**Linux** (x86-64 ou ARM64, systemd)
+**Windows Server** (2019, 2022, 2025) : lancez **`Adekio-Setup-<version>.exe`**. L'assistant installe le serveur et,
+si besoin, un collecteur ; relancé sur une machine déjà installée, il propose *Mettre à jour*, *Modifier* ou
+*Désinstaller*.
+
+**Linux** (x86-64 ou ARM64, systemd) : installation guidée dans le terminal.
 
 ```sh
 tar xzf adekio_<version>_linux_amd64.tar.gz
-sudo ./install.sh --database-url 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
+sudo ./install.sh
 ```
 
-**Windows Server** (2019, 2022, 2025, dans PowerShell en administrateur)
-
-```powershell
-Expand-Archive .\adekio_<version>_windows_amd64.zip -DestinationPath C:\Install\adekio
-cd C:\Install\adekio; Unblock-File -Path .\*
-.\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
-```
+Sans questions (déploiement automatisé) : `sudo ./install.sh --database-url 'postgres://…'` sous Linux,
+`.\install.ps1 -DatabaseUrl 'postgres://…'` depuis l'archive zip sous Windows.
 
 **Docker** (avec PostgreSQL, fichiers dans [`install/docker`](install/docker))
 
@@ -94,8 +93,8 @@ docker compose up -d
 docker compose exec adekio /usr/local/bin/adekio user reset-password admin
 ```
 
-Ouvrez ensuite `http://<serveur>:8080` et connectez-vous avec `admin`. Le programme d'installation indique où se trouve
-le mot de passe provisoire ; vous choisissez le vôtre à la première connexion.
+Ouvrez ensuite `http://<serveur>:8080` et connectez-vous avec `admin`. Le programme d'installation affiche le mot de
+passe provisoire ; vous choisissez le vôtre à la première connexion.
 
 ## Prérequis
 
