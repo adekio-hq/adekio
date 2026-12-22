@@ -131,7 +131,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.9.4_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.5_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -203,7 +203,7 @@ retirer le collecteur, changer le port, la base de données, la connexion du col
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.9.4_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.5_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -250,7 +250,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.9.4_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.9.5_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh
 ```
 
@@ -284,7 +284,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.9.4
+ADEKIO_VERSION=1.9.5
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -878,8 +878,14 @@ Les graphiques apparaissent dans l'onglet (1 h à 1 an). La découverte peut act
 intervalle et son point de sondage : par exemple un serveur web supervisé en ping (principal), en *Port TCP* sur 8443
 et en *Site web* sur `https://intranet.poc.local/health`. L'état de l'élément est le **pire de ses capteurs** ; son
 alerte unique nomme le capteur en cause (« Portail : connection refused ») et suit le capteur qui l'explique. Un
-capteur se met en pause ou se supprime sans toucher aux autres ; l'élément ne compte **qu'une fois** (limite de l'édition Gratuite, palier d'une licence)
+capteur additionnel se supprime sans toucher aux autres ; l'élément ne compte **qu'une fois** (limite de l'édition Gratuite, palier d'une licence)
 (20 capteurs supplémentaires au plus). Les profils « agent » (Telegraf) ne servent qu'au capteur principal.
+
+**Mettre un capteur en pause** : bouton *Mettre en pause* du capteur (fiche, **Supervision** ou **Capteurs**), avec un
+commentaire et une durée (1 h à 30 jours, ou jusqu'à la reprise). Le capteur passe en **bleu** : il n'est plus sondé et
+n'alerte plus ; les autres capteurs de l'élément continuent. Un élément dont tous les capteurs sont en pause n'a plus
+d'état, son alerte se ferme et ce temps ne compte pas dans sa disponibilité. *Reprendre* (ou la fin de la durée) relance
+le sondage tout de suite. Depuis **Supervision**, la pause porte sur tous les capteurs de l'élément.
 
 **Sonder maintenant** : un capteur qu'on vient d'ajouter ou de corriger n'attend pas son intervalle. Le bouton
 *Sonder maintenant* du capteur l'interroge tout de suite (l'icône tourne jusqu'au résultat), l'icône ⟳ en tête de la
@@ -951,7 +957,10 @@ pulsent (plus vite s'ils sont critiques).
   qu'après 10 minutes sans problème. Un élément qui tombe et remonte sans cesse donne ainsi une seule alerte (une
   ouverture et une résolution notifiées) au lieu d'une rafale.
 - **Acquitter** : un commentaire (« carte commandée, intervention jeudi ») et une durée (1 h à 30 jours, ou jusqu'à la
-  résolution). À la fin de la durée, l'alerte se rouvre si elle est toujours là. **Rouvrir** retire l'acquittement.
+  résolution). À la fin de la durée, l'alerte se rouvre si elle est toujours là. **Désacquitter** retire l'acquittement.
+  Les deux boutons sont aussi dans **Supervision**, **Capteurs** et sur la fiche ; l'état acquitté y est **encadré** au
+  lieu d'être plein, avec qui, jusqu'à quand et pourquoi. L'acquittement vaut pour l'élément entier (une alerte par
+  élément).
 - **Acquitter plusieurs alertes** : cocher les alertes ouvertes (ou toutes celles affichées), puis *Acquitter les N*.
 - **Incidents** : une alerte qui s'ouvre rejoint une alerte encore ouverte depuis moins de 15 minutes sur un élément
   relié (une relation) ou du même site ; deux alertes forment un incident, affiché au-dessus de la liste (titre = le
@@ -1596,7 +1605,7 @@ plus importants en tête). Les pastilles comptent les capteurs par état ; un cl
 - **Vues** : *Enregistrer la vue actuelle* garde le filtre et le tri (aussi dans **Alertes** et **Inventaire**) ; une vue
   peut être partagée avec une entité (les comptes qui la voient la retrouvent dans « Partagées »).
 - **Modifier la sélection** : cocher des capteurs (Maj + clic pour une plage), puis changer d'un coup l'intervalle, les
-  seuils d'une mesure, le collecteur, mettre en pause jusqu'à une date ou reprendre ; chaque capteur est contrôlé comme
+  seuils d'une mesure, le collecteur, mettre en pause (commentaire, jusqu'à une date ou jusqu'à la reprise) ou reprendre ; chaque capteur est contrôlé comme
   s'il était modifié seul et ceux qui ne s'y prêtent pas sont listés.
 
 **Capteur calculé** : **Paramètres > Supervision > Profils** > *Nouveau
