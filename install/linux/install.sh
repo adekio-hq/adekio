@@ -34,6 +34,7 @@ uninstall=false
 purge=false
 allow_downgrade=false
 open_firewall=false
+mail_host="" mail_from="" mail_admin=""
 interactive=false
 ui_lang=""
 
@@ -240,11 +241,35 @@ data_dir: $DATA_DIR
 log:
   level: info
   format: text
+$(mail_config)
 EOF
     echo "Created $CONF_FILE"
   else
     echo "Keeping existing $CONF_FILE"
   fi
+}
+
+# yaml_text value: a single-quoted YAML string (only the quote is doubled).
+yaml_text() {
+  local q="'"
+  printf "'%s'" "${1//$q/$q$q}"
+}
+
+# mail_config: the address of admin and the mail server of a new configuration, from
+# ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL and ADEKIO_NOTIFICATIONS_SMTP_* (the server copies the mail
+# server to Settings > Notifications at its first start, then removes the password from the file).
+mail_config() {
+  if [[ -n ${ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL-} ]]; then
+    printf 'security:\n  initial_admin_email: %s\n' "$(yaml_text "$ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL")"
+  fi
+  [[ -n ${ADEKIO_NOTIFICATIONS_SMTP_HOST-} ]] || return 0
+  local smtp_port=${ADEKIO_NOTIFICATIONS_SMTP_PORT:-25}
+  [[ $smtp_port =~ ^[0-9]+$ ]] || die "ADEKIO_NOTIFICATIONS_SMTP_PORT is not a number"
+  printf 'notifications:\n  language: %s\n  smtp:\n' "$(yaml_text "${ADEKIO_NOTIFICATIONS_LANGUAGE:-fr}")"
+  printf '    host: %s\n    port: %s\n    security: %s\n' "$(yaml_text "$ADEKIO_NOTIFICATIONS_SMTP_HOST")" "$smtp_port" \
+    "$(yaml_text "${ADEKIO_NOTIFICATIONS_SMTP_SECURITY:-starttls}")"
+  printf '    username: %s\n    password: %s\n    from: %s\n' "$(yaml_text "${ADEKIO_NOTIFICATIONS_SMTP_USERNAME-}")" \
+    "$(yaml_text "${ADEKIO_NOTIFICATIONS_SMTP_PASSWORD-}")" "$(yaml_text "${ADEKIO_NOTIFICATIONS_SMTP_FROM-}")"
 }
 
 # Validate the configuration as the service user before (re)starting.
@@ -505,6 +530,24 @@ FR=(
   [net_busy]="Le port %s est déjà utilisé sur cette machine."
   [net_bad]="Un port est un nombre entre 1 et 65535."
   [net_fw]="Ouvrir le port %s dans le pare-feu (%s) ?"
+  [mail_title]="Messagerie"
+  [mail_text]="Adekio envoie les alertes par e-mail et avertit l’adresse du compte admin si quelqu’un change son mot de passe depuis cette machine (sudo adekio-admin). Le réglage passe dans la console (Paramètres > Notifications) au premier démarrage avec la base."
+  [mail_admin]="E-mail du compte admin (responsable ou liste de diffusion ; Entrée : aucun)"
+  [mail_host]="Serveur SMTP (Entrée : aucun)"
+  [mail_none]="Sans serveur de messagerie, personne ne recevra les alertes par e-mail ni l’avertissement d’un nouveau mot de passe d’admin donné depuis cette machine : seul le journal d’audit le notera. Vous pourrez le régler plus tard dans la console (Paramètres > Notifications)."
+  [mail_none_ok]="Continuer sans messagerie ?"
+  [mail_port]="Port"
+  [mail_security]="Sécurité"
+  [mail_sec_none]="Aucune"
+  [mail_user]="Compte (Entrée : sans authentification)"
+  [mail_pass]="Mot de passe du compte"
+  [mail_from]="Expéditeur (adresse e-mail)"
+  [mail_bad_host]="Un nom ou une adresse IP, sans port (le port est demandé ensuite)."
+  [mail_bad_address]="Ce n’est pas une adresse e-mail."
+  [mail_test]="Envoyer un e-mail de test à %s ?"
+  [mail_sent]="E-mail envoyé à %s : vérifiez qu’il arrive."
+  [mail_failed]="Échec : %s"
+  [mail_keep]="Garder ce serveur quand même ? (Non : le ressaisir)"
   [coll_title]="Collecteur distant"
   [coll_text]="Sur le serveur : Paramètres > Collecteurs, créez un collecteur, puis copiez son adresse et son jeton."
   [coll_url]="Adresse du serveur (https://…)"
@@ -521,6 +564,9 @@ FR=(
   [sum_data]="Données"
   [sum_db]="Base"
   [sum_console]="Console"
+  [sum_mail]="Messagerie"
+  [sum_mail_none]="aucune (à régler dans la console)"
+  [sum_admin]="E-mail de l’admin"
   [sum_fw]="Pare-feu"
   [sum_fw_open]="port %s ouvert (%s)"
   [sum_fw_none]="inchangé"
@@ -635,6 +681,24 @@ EN=(
   [net_busy]="Port %s is already used on this machine."
   [net_bad]="A port is a number between 1 and 65535."
   [net_fw]="Open port %s in the firewall (%s)?"
+  [mail_title]="Mail server"
+  [mail_text]="Adekio sends the alerts by e-mail and warns the address of the admin account when someone changes its password from this machine (sudo adekio-admin). The setting moves to the console (Settings > Notifications) at the first start with the database."
+  [mail_admin]="E-mail of the admin account (person in charge or mailing list; Enter: none)"
+  [mail_host]="SMTP server (Enter: none)"
+  [mail_none]="Without a mail server, nobody will get the alerts by e-mail nor the warning of a new admin password given from this machine: only the audit log will record it. You can set it later in the console (Settings > Notifications)."
+  [mail_none_ok]="Continue without a mail server?"
+  [mail_port]="Port"
+  [mail_security]="Security"
+  [mail_sec_none]="None"
+  [mail_user]="Account (Enter: no authentication)"
+  [mail_pass]="Password of the account"
+  [mail_from]="Sender (e-mail address)"
+  [mail_bad_host]="A name or an IP address, without port (the port is asked next)."
+  [mail_bad_address]="This is not an e-mail address."
+  [mail_test]="Send a test e-mail to %s?"
+  [mail_sent]="E-mail sent to %s: check that it arrives."
+  [mail_failed]="Failed: %s"
+  [mail_keep]="Keep this server anyway? (No: enter it again)"
   [coll_title]="Remote collector"
   [coll_text]="On the server: Settings > Collectors, create a collector, then copy its address and its token."
   [coll_url]="Server address (https://…)"
@@ -651,6 +715,9 @@ EN=(
   [sum_data]="Data"
   [sum_db]="Database"
   [sum_console]="Console"
+  [sum_mail]="Mail server"
+  [sum_mail_none]="none (set it in the console)"
+  [sum_admin]="Admin e-mail"
   [sum_fw]="Firewall"
   [sum_fw_open]="port %s open (%s)"
   [sum_fw_none]="unchanged"
@@ -1083,6 +1150,77 @@ ask_port() {
   fi
 }
 
+# is_address text: true for a plain e-mail address.
+is_address() {
+  [[ $1 =~ ^[^[:space:]\<\>@]+@[^[:space:]\<\>@]+$ ]]
+}
+
+# ask_mail: the address of admin and the mail server of a new server, exported for step_config
+# (mail_config). Leaving the server empty is confirmed: nobody would be warned by e-mail.
+ask_mail() {
+  local answer host="" smtp_port=25 security=starttls user="" pass="" from="" admin=""
+  title "$(t mail_title)"
+  wrap "$(t mail_text)"
+  while :; do
+    ask admin "$(t mail_admin)" ""
+    [[ -z $admin ]] || is_address "$admin" && break
+    say "  ${RED}$(t mail_bad_address)${RESET}"
+  done
+  while :; do
+    ask host "$(t mail_host)" ""
+    if [[ -z $host ]]; then
+      wrap "${YELLOW}$(t mail_none)${RESET}"
+      confirm "$(t mail_none_ok)" n && break
+      continue
+    fi
+    if [[ $host =~ [[:space:]/:] ]]; then
+      say "  ${RED}$(t mail_bad_host)${RESET}"
+      continue
+    fi
+    while :; do
+      ask smtp_port "$(t mail_port)" "$smtp_port"
+      [[ $smtp_port =~ ^[0-9]+$ ]] && ((smtp_port >= 1 && smtp_port <= 65535)) && break
+      say "  ${RED}$(t net_bad)${RESET}"
+    done
+    say "    1  STARTTLS"
+    say "    2  TLS"
+    say "    3  $(t mail_sec_none)"
+    while :; do
+      ask answer "$(t mail_security)" 1
+      case "$answer" in
+        1) security=starttls ;;
+        2) security=tls ;;
+        3) security=none ;;
+        *) say "  ${RED}$(t bad_choice)${RESET}"; continue ;;
+      esac
+      break
+    done
+    ask user "$(t mail_user)" ""
+    pass=""
+    [[ -n $user ]] && ask_secret pass "$(t mail_pass)"
+    while :; do
+      ask from "$(t mail_from)" "$from"
+      is_address "$from" && break
+      say "  ${RED}$(t mail_bad_address)${RESET}"
+    done
+    export ADEKIO_NOTIFICATIONS_LANGUAGE=$ui_lang ADEKIO_NOTIFICATIONS_SMTP_HOST=$host ADEKIO_NOTIFICATIONS_SMTP_PORT=$smtp_port \
+      ADEKIO_NOTIFICATIONS_SMTP_SECURITY=$security ADEKIO_NOTIFICATIONS_SMTP_USERNAME=$user \
+      ADEKIO_NOTIFICATIONS_SMTP_PASSWORD=$pass ADEKIO_NOTIFICATIONS_SMTP_FROM=$from
+    [[ -z $admin ]] && break
+    confirm "$(t mail_test "$admin")" y || break
+    if answer=$(cd / && "$binary" mail test --to "$admin" 2>&1); then
+      say "  ${GREEN}$OK${RESET} $(t mail_sent "$admin")"
+      break
+    fi
+    say "  ${RED}$(t mail_failed "${answer#error: }")${RESET}"
+    confirm "$(t mail_keep)" n && break
+  done
+  [[ -n $host ]] || unset ADEKIO_NOTIFICATIONS_SMTP_HOST
+  [[ -n $admin ]] && export ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL=$admin
+  mail_host=$host mail_from=$from mail_admin=$admin
+  return 0
+}
+
 # ask_collector [keep]: address, token and authority of the server of a collector.
 ask_collector() {
   local keep=${1-} answer
@@ -1188,6 +1326,7 @@ do_guided_install() {
     if [[ $c == server ]]; then
       ask_database
       ask_port
+      ask_mail
     else
       ask_collector
     fi
@@ -1203,6 +1342,8 @@ do_guided_install() {
     if [[ $c == server ]]; then
       kv "$(t sum_db)" "$(redact "$database_url")"
       kv "$(t sum_console)" "http://$(host_name):$port"
+      if [[ -n $mail_host ]]; then kv "$(t sum_mail)" "$mail_host ($mail_from)"; else kv "$(t sum_mail)" "$(t sum_mail_none)"; fi
+      [[ -n $mail_admin ]] && kv "$(t sum_admin)" "$mail_admin"
       if $open_firewall; then kv "$(t sum_fw)" "$(t sum_fw_open "$port" "$(firewall_name)")"; else kv "$(t sum_fw)" "$(t sum_fw_none)"; fi
     else
       kv "$(t sum_server_url)" "$server_url"
@@ -1350,6 +1491,7 @@ do_guided_modify() {
     add_server)
       ask_database
       ask_port
+      ask_mail
       confirm "$(t mod_confirm)" y || return 1
       say ""
       STEP_TOTAL=6 STEP_N=0

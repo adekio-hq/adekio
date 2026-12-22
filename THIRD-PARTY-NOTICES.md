@@ -166,7 +166,7 @@ their original repositories (for example https://github.com/go-sql-driver/mysql)
 | github.com/fatih/structs | v1.1.0 | MIT |
 | github.com/fsnotify/fsnotify | v1.10.1 | BSD |
 | github.com/go-asn1-ber/asn1-ber | v1.5.8 | MIT |
-| github.com/go-chi/chi/v5 | v5.4.0 | MIT |
+| github.com/go-chi/chi/v5 | v5.5.0 | MIT |
 | github.com/go-gormigrate/gormigrate/v2 | v2.1.7 | MIT |
 | github.com/go-jose/go-jose/v4 | v4.1.6 | Apache-2.0 |
 | github.com/go-ldap/ldap/v3 | v3.4.14 | MIT |
@@ -6114,7 +6114,7 @@ SOFTWARE.
 
 ---
 
-## github.com/go-chi/chi/v5 v5.4.0
+## github.com/go-chi/chi/v5 v5.5.0
 
 ```text
 Copyright (c) 2015-present Peter Kieltyka (https://github.com/pkieltyka), Google Inc.

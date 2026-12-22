@@ -131,7 +131,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.9.3_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.4_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -187,7 +187,11 @@ compte** (coché pour une nouvelle installation), un compte administrateur de la
 l'authentification Windows de SQL Server) : il crée la base et un compte du même nom au mot de passe tiré au hasard ; le
 compte administrateur n'est gardé nulle part. **Tester la connexion** explique un échec (aucune base ne répond, mot de
 passe refusé, compte sans le droit de créer une base) ;
-ensuite le port de la console (8080), l'ouverture du pare-feu et les dossiers du programme et des données. Il installe en
+ensuite le port de la console (8080), l'ouverture du pare-feu et les dossiers du programme et des données ; puis la
+**messagerie** (serveur SMTP, port, sécurité, compte, expéditeur) et l'**e-mail du compte admin**, avec *Envoyer un
+e-mail de test* (sans base) : gardée dans `config.yaml` jusqu'au premier démarrage avec la base, recopiée alors dans
+*Paramètres > Notifications* (mot de passe chiffré, effacé du fichier) ; la laisser vide demande confirmation
+(`install.sh` guidé pose les mêmes questions). Il installe en
 montrant chaque étape, puis affiche l'adresse de la console et le **mot de passe provisoire** du compte `admin`
 (bouton *Copier*) ; le journal de l'installation est dans `%TEMP%\Adekio-Setup-<date>.log`.
 
@@ -199,7 +203,7 @@ retirer le collecteur, changer le port, la base de données, la connexion du col
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.9.3_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.4_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -246,7 +250,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.9.3_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.9.4_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh
 ```
 
@@ -280,7 +284,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.9.3
+ADEKIO_VERSION=1.9.4
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -845,7 +849,7 @@ entièrement, sans toucher au reste.
 
 ### 6.1 Activer la supervision d'un élément
 
-Fiche de l'élément > onglet **Supervision** > *Supervision active* :
+Fiche de l'élément > onglet **Supervision** > *Activer la supervision* :
 
 - **Profil** : *Disponibilité (ICMP)* (ping), *SNMP — système* (disponibilité, processeur, durée de fonctionnement
   et **toutes les interfaces** ; demande un identifiant SNMP), *Site web (HTTP/HTTPS)* (code de réponse, temps de
@@ -1852,13 +1856,15 @@ service (démarré depuis, PID, redémarrages), version, réponse de la console,
 dernière et prochaine sauvegarde, service et dernier résultat de mise à jour, certificat HTTPS, mot de passe provisoire
 en attente, liaison du collecteur et dernières lignes du journal (en couleur : vert, orange, rouge) ; et permet de
 redémarrer, arrêter ou démarrer le service, tester la base, sauvegarder, écrire le paquet de diagnostic et redonner un
-mot de passe provisoire au compte `admin`.
+mot de passe provisoire au compte `admin` (réservé aux administrateurs de la machine : UAC ou `sudo` ; noté dans le
+journal d'audit et signalé par e-mail aux administrateurs d'Adekio qui ont une adresse, par la messagerie de
+*Paramètres > Notifications* : la régler dès l'installation).
 
 | Symptôme | Que faire |
 |---|---|
 | Page inaccessible depuis un autre poste | pare-feu de la VM (profil réseau Windows « Public », `ufw`, `firewalld`) ; `adekio healthcheck` sur le serveur |
 | Le service ne démarre pas | journaux : Windows `C:\ProgramData\Adekio\logs\adekio.log`, Linux `journalctl -u adekio -n 100` ; tester la base : `adekio check --db --config <config.yaml>` |
-| Mot de passe `admin` perdu ou compte verrouillé | `adekio user reset-password --config <config.yaml> admin` (les options **avant** le nom du compte) ; `adekio user unlock --config <config.yaml> admin` |
+| Mot de passe `admin` perdu ou compte verrouillé | `adekio user reset-password --config <config.yaml> admin` (les options **avant** le nom du compte ; noté dans le journal d'audit, administrateurs avertis par e-mail) ; `adekio user unlock --config <config.yaml> admin` |
 | « Quota de licence atteint » en activant une supervision | Paramètres > Licence (quota, installation d'une licence) |
 | Découverte : aucune réponse | *Tester une adresse* ; ACL SNMP de l'équipement ; communauté ou compte SNMP v3 ; UDP 161 filtré ? |
 | Globe lent ou absent | normal sans carte graphique (mode éco) ; Paramètres > Apparence > *Page d'accueil* |

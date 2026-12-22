@@ -54,6 +54,9 @@ security:
   # changed at the first sign-in (the file is then deleted). Set it for unattended installs
   # only, through the environment (ADEKIO_SECURITY_INITIAL_ADMIN_PASSWORD).
   initial_admin_password: ""
+  # E-mail address of that account: warned when someone gives it a new password from the
+  # machine of the server (`adekio user reset-password`, administration window).
+  initial_admin_email: ""
   # A browser session unused for this long is closed; a session never lasts longer than
   # session_max_age. Forgotten passwords: `adekio user reset-password <username>`.
   session_idle: 8h
@@ -99,6 +102,24 @@ backup:
 # must not reach the Internet; the check button and the uploaded files still work).
 update:
   auto_check: true
+
+# Mail server given at the installation (the wizard writes it here). At the first start with a
+# database, it is copied to Settings > Notifications, the password encrypted, then the password
+# is removed from this file when the service may write it (Windows). Afterwards, change it in
+# the console: this section is ignored.
+# Check it before any database: `adekio mail test --config <this file> --to <address>`.
+notifications:
+  # Language of the messages: fr or en.
+  language: fr
+  smtp:
+    host: ""
+    port: 25
+    # none | starttls | tls
+    security: starttls
+    username: ""
+    password: ""
+    # Sender address of the messages.
+    from: ""
 
 # Remote collector only (`adekio collector`): the server ignores this section. Create the
 # collector in Settings > Collectors of the server to get its token.

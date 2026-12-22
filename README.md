@@ -50,9 +50,9 @@
 | **Discovery** | SNMP network scan with LLDP / CDP links, MAC / ARP placement, VMware vCenter, Proxmox VE, AWS, Azure, GLPI Agent and Telegraf. |
 | **Monitoring** | Ping, SNMP (every interface, MIB import, tables), HTTP, TLS, TCP, agentless SSH and WinRM, SQL, DNS, LDAP, NTP and REST checks, Redfish and UPS, vSphere, Veeam, your own scripts (PRTG and Nagios formats). |
 | **Network** | NetFlow, IPFIX and sFlow, syslog and SNMP traps, centralised logs, configuration backup with diffs, site topology and link weather. |
-| **Alerts** | Thresholds with hysteresis, cascading alerts from dependencies, maintenance windows, acknowledgements, incidents, e-mail, Teams and webhooks. |
+| **Alerts** | Thresholds with hysteresis, cascading alerts from dependencies, maintenance windows, acknowledgements, incidents, e-mail, SMS, push notifications, Teams, Slack and webhooks. |
 | **Visualisation** | Dashboards, 3D globe and maps, wall screens with kiosk links, availability reports. |
-| **Security** | Entities and subsidiaries, roles with per-domain rights, groups limited to sites, LDAP / Active Directory, OpenID Connect single sign-on, two-factor authentication, audit log, API tokens. |
+| **Security** | Entities and subsidiaries, roles with per-domain rights, groups limited to sites, LDAP / Active Directory, OpenID Connect and SAML single sign-on, two-factor authentication (TOTP or passkeys), audit log, API tokens. |
 | **Deployment** | Windows service, Linux systemd service or Docker; PostgreSQL, Microsoft SQL Server or MariaDB; remote collectors for isolated networks; interface in French, English and Spanish. |
 
 <table>

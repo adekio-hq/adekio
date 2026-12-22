@@ -50,9 +50,9 @@
 | **Découverte** | Balayage SNMP du réseau avec liens LLDP / CDP, placement par tables MAC / ARP, VMware vCenter, Proxmox VE, AWS, Azure, GLPI Agent et Telegraf. |
 | **Supervision** | Ping, SNMP (toutes les interfaces, import de MIB, tables), HTTP, TLS, TCP, SSH et WinRM sans agent, contrôles SQL, DNS, LDAP, NTP et REST, Redfish et onduleurs, vSphere, Veeam, vos propres scripts (formats PRTG et Nagios). |
 | **Réseau** | NetFlow, IPFIX et sFlow, syslog et traps SNMP, logs centralisés, sauvegarde des configurations avec différences, topologie des sites et météo des liens. |
-| **Alertes** | Seuils avec hystérésis, alertes en cascade selon les dépendances, fenêtres de maintenance, acquittements, incidents, e-mail, Teams et webhooks. |
+| **Alertes** | Seuils avec hystérésis, alertes en cascade selon les dépendances, fenêtres de maintenance, acquittements, incidents, e-mail, SMS, notifications push, Teams, Slack et webhooks. |
 | **Visualisation** | Tableaux de bord, globe 3D et cartes, écrans muraux avec liens kiosque, rapports de disponibilité. |
-| **Sécurité** | Entités et filiales, rôles avec droits par domaine, groupes limités à des sites, LDAP / Active Directory, authentification unique OpenID Connect, double authentification, journal d'audit, jetons d'API. |
+| **Sécurité** | Entités et filiales, rôles avec droits par domaine, groupes limités à des sites, LDAP / Active Directory, authentification unique OpenID Connect et SAML, double authentification (TOTP ou clés d'accès), journal d'audit, jetons d'API. |
 | **Déploiement** | Service Windows, service Linux systemd ou Docker ; PostgreSQL, Microsoft SQL Server ou MariaDB ; collecteurs distants pour les réseaux isolés ; interface en français, anglais et espagnol. |
 
 <table>

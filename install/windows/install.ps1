@@ -25,6 +25,13 @@
     The secret stays out of the PowerShell history (also ADEKIO_COLLECTOR_TOKEN for -Token).
 
 .EXAMPLE
+    $env:ADEKIO_NOTIFICATIONS_SMTP_HOST = 'smtp.example.org'; $env:ADEKIO_NOTIFICATIONS_SMTP_FROM = 'adekio@example.org'
+    $env:ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL = 'it@example.org'; .\install.ps1
+    A new configuration also takes the mail server (ADEKIO_NOTIFICATIONS_SMTP_PORT, _SECURITY,
+    _USERNAME, _PASSWORD, ADEKIO_NOTIFICATIONS_LANGUAGE) and the address of the admin account: the
+    server copies the mail server to Settings > Notifications at its first start.
+
+.EXAMPLE
     .\install.ps1 -Collector -ServerUrl "https://cmdb.example.org" -Token "adkc_..."
 
 .EXAMPLE
@@ -287,6 +294,17 @@ if (Test-Path $ExePath -PathType Leaf) {
 Write-Marker -Kind 'step' -Value 'binary'
 Stop-AdekioService
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+# Rights of Program Files wherever the folder is: one made elsewhere (C:\Adekio, D:\...) lets every
+# user change its files, and the update service runs this program as SYSTEM. Owned by the
+# Administrators, even if a local user created it beforehand; read-only for the other users.
+& icacls.exe $InstallDir /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls /setowner failed on $InstallDir" }
+& icacls.exe $InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls failed on $InstallDir" }
+if (Get-ChildItem -LiteralPath $InstallDir -Force) {
+    & icacls.exe (Join-Path $InstallDir '*') /reset /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "icacls /reset failed in $InstallDir" }
+}
 Copy-Item -Path $BinaryPath -Destination $ExePath -Force
 Write-Host "Installed $ExePath"
 
@@ -330,6 +348,27 @@ log:
   file: "$dataDirYaml/logs/$LogName"
 "@
 } elseif (-not (Test-Path $ConfigPath)) {
+    # Single-quoted YAML: only the quote is doubled.
+    function Get-YamlText([string]$Value) { "'" + ($Value -replace "'", "''") + "'" }
+    $extra = ''
+    if ($env:ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL) {
+        $extra += "security:`n  initial_admin_email: $(Get-YamlText $env:ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL)`n"
+    }
+    if ($env:ADEKIO_NOTIFICATIONS_SMTP_HOST) {
+        $smtpPort = 25
+        if ($env:ADEKIO_NOTIFICATIONS_SMTP_PORT -and -not [int]::TryParse($env:ADEKIO_NOTIFICATIONS_SMTP_PORT, [ref]$smtpPort)) {
+            throw "ADEKIO_NOTIFICATIONS_SMTP_PORT is not a number"
+        }
+        $smtpSecurity = 'starttls'
+        if ($env:ADEKIO_NOTIFICATIONS_SMTP_SECURITY) { $smtpSecurity = $env:ADEKIO_NOTIFICATIONS_SMTP_SECURITY }
+        $mailLanguage = 'fr'
+        if ($env:ADEKIO_NOTIFICATIONS_LANGUAGE) { $mailLanguage = $env:ADEKIO_NOTIFICATIONS_LANGUAGE }
+        # The password stays here until the first start with a database, which removes it.
+        $extra += "notifications:`n  language: $(Get-YamlText $mailLanguage)`n  smtp:`n" +
+            "    host: $(Get-YamlText $env:ADEKIO_NOTIFICATIONS_SMTP_HOST)`n    port: $smtpPort`n" +
+            "    security: $(Get-YamlText $smtpSecurity)`n    username: $(Get-YamlText $env:ADEKIO_NOTIFICATIONS_SMTP_USERNAME)`n" +
+            "    password: $(Get-YamlText $env:ADEKIO_NOTIFICATIONS_SMTP_PASSWORD)`n    from: $(Get-YamlText $env:ADEKIO_NOTIFICATIONS_SMTP_FROM)`n"
+    }
     Write-Config -Content @"
 # Adekio CMDB configuration. ADEKIO_* environment variables override these values.
 # Reference: config.example.yaml in the release archive.
@@ -342,6 +381,7 @@ log:
   level: info
   format: text
   file: "$dataDirYaml/logs/$LogName"
+$extra
 "@
     Write-Host "Created $ConfigPath"
 } else {
