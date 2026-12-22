@@ -27,8 +27,8 @@
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/globe-dark.png">
-  <img alt="Adekio: every site of the organisation on a live globe" src="docs/images/globe-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/globe-en-dark.png">
+  <img alt="Adekio: every site of the organisation on a live globe" src="docs/images/globe-en-light.png">
 </picture>
 
 <br>
@@ -57,12 +57,12 @@
 
 <table>
   <tr>
-    <td width="50%"><img alt="Monitoring of an item: sensors, live values and charts" src="docs/images/monitoring.png"></td>
-    <td width="50%"><img alt="Wall screen for a network operations centre" src="docs/images/wall-screen.png"></td>
+    <td width="50%"><img alt="Monitoring of an item: sensors, live values and charts" src="docs/images/monitoring-en.png"></td>
+    <td width="50%"><img alt="Wall screen for a network operations centre" src="docs/images/wall-screen-en.png"></td>
   </tr>
   <tr>
-    <td width="50%"><img alt="Inventory with lifecycle, sites and manufacturers" src="docs/images/inventory.png"></td>
-    <td width="50%"><img alt="Map of the sites with their status" src="docs/images/map.png"></td>
+    <td width="50%"><img alt="Inventory with lifecycle, sites and manufacturers" src="docs/images/inventory-en.png"></td>
+    <td width="50%"><img alt="Map of the sites with their status" src="docs/images/map-en.png"></td>
   </tr>
 </table>
 

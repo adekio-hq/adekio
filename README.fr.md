@@ -27,8 +27,8 @@
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/globe-dark.png">
-  <img alt="Adekio : tous les sites de l'organisation sur un globe en direct" src="docs/images/globe-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/globe-fr-dark.png">
+  <img alt="Adekio : tous les sites de l'organisation sur un globe en direct" src="docs/images/globe-fr-light.png">
 </picture>
 
 <br>
@@ -57,12 +57,12 @@
 
 <table>
   <tr>
-    <td width="50%"><img alt="Supervision d'un élément : capteurs, valeurs en direct et graphiques" src="docs/images/monitoring.png"></td>
-    <td width="50%"><img alt="Écran mural d'une salle de supervision" src="docs/images/wall-screen.png"></td>
+    <td width="50%"><img alt="Supervision d'un élément : capteurs, valeurs en direct et graphiques" src="docs/images/monitoring-fr.png"></td>
+    <td width="50%"><img alt="Écran mural d'une salle de supervision" src="docs/images/wall-screen-fr.png"></td>
   </tr>
   <tr>
-    <td width="50%"><img alt="Inventaire avec cycle de vie, sites et fabricants" src="docs/images/inventory.png"></td>
-    <td width="50%"><img alt="Carte des sites avec leur état" src="docs/images/map.png"></td>
+    <td width="50%"><img alt="Inventaire avec cycle de vie, sites et fabricants" src="docs/images/inventory-fr.png"></td>
+    <td width="50%"><img alt="Carte des sites avec leur état" src="docs/images/map-fr.png"></td>
   </tr>
 </table>
 
