@@ -68,7 +68,27 @@
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/adekio-hq/adekio/releases/latest),
+In one command:
+
+**Linux**
+
+```sh
+curl -fsSL https://adekio.fr/install.sh | sudo bash
+```
+
+**Windows Server** (PowerShell)
+
+```powershell
+irm https://adekio.fr/install.ps1 | iex
+```
+
+**Docker**
+
+```sh
+curl -fsSL https://adekio.fr/docker.sh | sh
+```
+
+Or download the file for your system from the [latest release](https://github.com/adekio-hq/adekio/releases/latest),
 then follow the [installation guide](https://adekio.fr/en/docs/) for the database and the first steps.
 
 **Windows Server** (2019, 2022, 2025): run **`Adekio-Setup-<version>.exe`**. The wizard installs the server and, if
