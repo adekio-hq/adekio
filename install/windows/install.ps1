@@ -77,6 +77,14 @@ trap {
     break
 }
 
+# An option that would be ignored is refused: -Purge alone would update instead of removing.
+if ($Purge -and -not $Uninstall) { throw '-Purge goes with -Uninstall.' }
+if ($Collector) {
+    if ($PSBoundParameters.ContainsKey('Port') -or $DatabaseUrl) { throw '-Port and -DatabaseUrl are for the server, not for a collector.' }
+} elseif ($ServerUrl -or $Token -or $CaFile -or $AllowHttp) {
+    throw '-ServerUrl, -Token, -CaFile and -AllowHttp go with -Collector.'
+}
+
 # Secrets may come from the environment rather than the command line (kept in the history).
 if (-not $DatabaseUrl -and $env:ADEKIO_DATABASE_URL) { $DatabaseUrl = $env:ADEKIO_DATABASE_URL }
 if (-not $Token -and $env:ADEKIO_COLLECTOR_TOKEN) { $Token = $env:ADEKIO_COLLECTOR_TOKEN }

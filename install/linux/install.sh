@@ -2,13 +2,13 @@
 # Installs, updates, modifies or removes Adekio CMDB as a systemd service, or a remote collector.
 #
 #   sudo ./install.sh                     guided installation: detects what is installed and offers
-#                                         to install, update, modify or uninstall (FR / EN)
+#                                         to install, update, modify or uninstall (FR / EN / ES)
 #   sudo ./install.sh [--binary PATH] [--port 8080] [--database-url URL] [--open-firewall]
 #   sudo ./install.sh --collector --server-url URL --token TOKEN [--ca-file PEM] [--allow-http]
 #   sudo ./install.sh [--collector] --uninstall [--purge]
 #   sudo ./install.sh --yes               upgrade without questions, configuration kept
 #
-# With options, the script runs without questions. Re-running it upgrades the binary and keeps
+# With options (other than --lang alone), the script runs without questions. Re-running it upgrades the binary and keeps
 # the existing configuration (a port, a database URL, or the server address and token of a
 # collector replace the old ones when they are given); an older version than the installed one is refused unless --allow-downgrade is given.
 # The database URL and the token may come from ADEKIO_DATABASE_URL and ADEKIO_COLLECTOR_TOKEN
@@ -51,7 +51,7 @@ die() {
   exit 1
 }
 
-if [[ $# -eq 0 && -t 0 && -t 1 ]]; then
+if [[ ($# -eq 0 || ($# -eq 2 && $1 == --lang)) && -t 0 && -t 1 ]]; then
   interactive=true
 fi
 while [[ $# -gt 0 ]]; do
@@ -70,11 +70,21 @@ while [[ $# -gt 0 ]]; do
     --open-firewall) open_firewall=true; shift ;;
     -i | --interactive) interactive=true; shift ;;
     -y | --yes) shift ;; # without questions (any option does it): upgrade keeping the configuration
-    --lang) ui_lang=${2:?--lang needs fr or en}; shift 2 ;;
+    --lang) ui_lang=${2:?--lang needs fr, en or es}; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; die "unknown option: $1" ;;
   esac
 done
+
+# An option that would be ignored is refused: --purge alone would update instead of removing.
+if $purge && ! $uninstall; then die "--purge goes with --uninstall"; fi
+if $collector; then
+  if $port_given || $open_firewall || [[ $database_url != "${ADEKIO_DATABASE_URL:-}" ]]; then
+    die "--port, --open-firewall and --database-url are for the server, not for a collector"
+  fi
+elif [[ -n $server_url || -n $ca_file || $token != "${ADEKIO_COLLECTOR_TOKEN:-}" ]] || $allow_http; then
+  die "--server-url, --token, --ca-file and --allow-http go with --collector"
+fi
 
 # ---- Components ------------------------------------------------------------------------------
 # The server and a collector may live on the same host: each has its own service, account and
@@ -225,8 +235,16 @@ update_config() {
       "notifications.smtp.password=${ADEKIO_NOTIFICATIONS_SMTP_PASSWORD-}" "notifications.smtp.from=${ADEKIO_NOTIFICATIONS_SMTP_FROM-}")
   fi
   ((${#sets[@]})) || return 0
-  "$BIN_DIR/adekio" config set --file "$CONF_FILE" --string "${sets[@]}" || die "cannot change $CONF_FILE"
+  set_config "$BIN_DIR/adekio" "${sets[@]}" || die "cannot change $CONF_FILE"
   echo "Changed in $CONF_FILE: $(printf '%s\n' "${sets[@]%%=*}" | paste -sd ' ')"
+}
+
+# set_config program key=value…: writes texts to the configuration, given through the standard
+# input (an argument is readable by every account of the machine).
+set_config() {
+  local program=$1
+  shift
+  printf '%s\n' "$@" | "$program" config set --file "$CONF_FILE" --string -
 }
 
 # Configuration, readable by the service only: created once and never overwritten, except what is
@@ -478,7 +496,7 @@ if ! $interactive; then
 fi
 
 # ==== Guided installation ======================================================================
-# Questions in French or English (language of the system, or --lang), one screen per step.
+# Questions in French, English or Spanish (language of the system, or --lang), one screen per step.
 
 [[ -t 0 ]] || die "the guided installation needs a terminal: give options (see --help)"
 exec 3>&1
@@ -486,10 +504,11 @@ exec 3>&1
 if [[ -z $ui_lang ]]; then
   case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
     fr*) ui_lang=fr ;;
+    es*) ui_lang=es ;;
     *) ui_lang=en ;;
   esac
 fi
-[[ $ui_lang == fr || $ui_lang == en ]] || die "--lang: fr or en"
+[[ $ui_lang == fr || $ui_lang == en || $ui_lang == es ]] || die "--lang: fr, en or es"
 
 # Colours and symbols, when the terminal allows them (NO_COLOR turns the colours off).
 BOLD="" DIM="" RED="" GREEN="" YELLOW="" BLUE="" RESET=""
@@ -504,7 +523,7 @@ if [[ ${#utf8_probe} == 1 ]]; then
   OK="✓" KO="✗" DOT="·" LINE="─" TO="→"
 fi
 
-declare -A FR EN
+declare -A FR EN ES
 FR=(
   [title]="assistant d’installation"
   [here]="Sur cette machine"
@@ -815,12 +834,171 @@ EN=(
   [log_at]="Details: %s"
   [failed]="The operation did not succeed."
 )
+ES=(
+  [title]="asistente de instalación"
+  [here]="En esta máquina"
+  [server]="Servidor Adekio"
+  [collector]="Recolector remoto"
+  [none]="no instalado"
+  [active]="servicio iniciado"
+  [inactive]="servicio detenido"
+  [broken]="instalación incompleta"
+  [question]="¿Qué quiere hacer?"
+  [m_install]="Instalar Adekio %s"
+  [m_update]="Actualizar a %s"
+  [m_update_same]="Actualizar: no disponible, la versión %s ya está instalada"
+  [m_update_older]="Actualizar: no disponible, este paquete contiene la versión %s, más antigua que la instalada (%s)"
+  [m_modify]="Modificar (puerto, base de datos, recolector…)"
+  [m_uninstall]="Desinstalar"
+  [m_quit]="Salir"
+  [choice]="Su elección"
+  [bad_choice]="Opción no válida."
+  [unavailable]="Esta opción no está disponible."
+  [yes_no]="s/n"
+  [yes]="s"
+  [no]="n"
+  [lic_title]="Licencia"
+  [lic_text]="Adekio se usa según su licencia (LICENSE.md, en francés y luego en inglés)."
+  [lic_ask]="¿Leer la licencia (l), aceptarla (s) o rechazarla (n)?"
+  [lic_refused]="Licencia rechazada: no se ha instalado nada."
+  [comp_title]="Componentes"
+  [comp_server]="El servidor: consola web, inventario, supervisión (lo más habitual)"
+  [comp_collector]="Un recolector remoto, para una red aislada de un servidor Adekio"
+  [comp_both]="Los dos"
+  [db_title]="Base de datos"
+  [db_text]="El servidor guarda el inventario y su configuración en PostgreSQL (recomendado), MariaDB / MySQL o SQL Server, en esta máquina o en otra."
+  [db_kind]="Tipo de base de datos"
+  [db_pg]="PostgreSQL (recomendado)"
+  [db_maria]="MariaDB / MySQL"
+  [db_mssql]="Microsoft SQL Server"
+  [db_host]="Servidor"
+  [db_port]="Puerto"
+  [db_name]="Nombre de la base de datos"
+  [db_user]="Cuenta"
+  [db_pass]="Contraseña"
+  [db_pass_gen]="Contraseña (Intro: generar una)"
+  [db_pass_keep]="Contraseña (Intro: sin cambios)"
+  [db_local_pg]="PostgreSQL está instalado en esta máquina: ¿crear la cuenta %s y la base de datos %s?"
+  [db_no_pg]="PostgreSQL no está instalado en esta máquina (sudo apt install postgresql, o dnf install postgresql-server): véase la guía de instalación."
+  [db_testing]="Probando la conexión…"
+  [db_ok]="Conectado"
+  [db_fail]="No se puede conectar: %s"
+  [db_retry]="¿Escribir de nuevo (r), continuar de todos modos (c) o salir (q)?"
+  [db_err_refused]="ninguna base de datos responde en %s (servicio detenido, otro puerto o cortafuegos)."
+  [db_err_auth]="la base de datos rechaza la cuenta o la contraseña."
+  [db_err_nodb]="la base de datos \"%s\" no existe en este servidor."
+  [db_err_host]="no se encuentra el servidor \"%s\"."
+  [db_err_timeout]="%s no responde (tiempo agotado)."
+  [db_later]="La base de datos se creará durante la instalación."
+  [kept_title]="Instalación anterior"
+  [kept_text]="Esta máquina conserva la configuración de una instalación anterior (%s), con la base de datos %s."
+  [kept_ask]="¿Usarla tal cual? (No: responder a las preguntas; se modificará)"
+  [kept_anyway]="¿Usarla de todos modos? (No: responder a las preguntas)"
+  [net_title]="Consola web"
+  [net_port]="Puerto HTTP de la consola"
+  [net_busy]="El puerto %s ya se usa en esta máquina."
+  [net_bad]="Un puerto es un número entre 1 y 65535."
+  [net_fw]="¿Abrir el puerto %s en el cortafuegos (%s)?"
+  [mail_title]="Servidor de correo"
+  [mail_text]="Adekio envía las alertas por correo y avisa a la dirección de la cuenta admin cuando alguien cambia su contraseña desde esta máquina (sudo adekio-admin). El ajuste pasa a la consola (Configuración > Notificaciones) en el primer arranque con la base de datos."
+  [mail_admin]="Correo de la cuenta admin (responsable o lista de distribución; Intro: ninguno)"
+  [mail_host]="Servidor SMTP (Intro: ninguno)"
+  [mail_none]="Sin servidor de correo, nadie recibirá las alertas por correo ni el aviso de una nueva contraseña de admin dada desde esta máquina: solo quedará en el registro de auditoría. Podrá configurarlo más tarde en la consola (Configuración > Notificaciones)."
+  [mail_none_ok]="¿Continuar sin servidor de correo?"
+  [mail_port]="Puerto"
+  [mail_security]="Seguridad"
+  [mail_sec_none]="Ninguna"
+  [mail_user]="Cuenta (Intro: sin autenticación)"
+  [mail_pass]="Contraseña de la cuenta"
+  [mail_from]="Remitente (dirección de correo)"
+  [mail_bad_host]="Un nombre o una dirección IP, sin puerto (el puerto se pide después)."
+  [mail_bad_address]="No es una dirección de correo."
+  [mail_test]="¿Enviar un correo de prueba a %s?"
+  [mail_sent]="Correo enviado a %s: compruebe que llega."
+  [mail_failed]="Error: %s"
+  [mail_keep]="¿Conservar este servidor de todos modos? (No: escribirlo de nuevo)"
+  [coll_title]="Recolector remoto"
+  [coll_text]="En el servidor: Configuración > Recolectores, cree un recolector y copie su dirección y su token."
+  [coll_url]="Dirección del servidor (https://…)"
+  [coll_token]="Token (adkc_…)"
+  [coll_token_keep]="Token (Intro: sin cambios)"
+  [coll_ca]="Autoridad de certificación, archivo .pem (Intro: ninguna)"
+  [coll_http]="¿Permitir esta dirección http:// sin cifrar (solo laboratorio)?"
+  [coll_bad_url]="La dirección debe empezar por https:// (o http://)."
+  [coll_bad_token]="El token de un recolector empieza por adkc_."
+  [coll_no_ca]="No se encuentra el archivo."
+  [sum_title]="Resumen"
+  [sum_prog]="Programa"
+  [sum_conf]="Configuración"
+  [sum_data]="Datos"
+  [sum_db]="Base de datos"
+  [sum_console]="Consola"
+  [sum_mail]="Servidor de correo"
+  [sum_mail_none]="ninguno (se configura en la consola)"
+  [sum_admin]="Correo de admin"
+  [sum_fw]="Cortafuegos"
+  [sum_fw_open]="puerto %s abierto (%s)"
+  [sum_fw_none]="sin cambios"
+  [sum_server_url]="Servidor"
+  [sum_token]="Token"
+  [sum_go]="¿Iniciar la instalación?"
+  [cancelled]="No se ha cambiado nada."
+  [s_pgdb]="Cuenta y base de datos PostgreSQL"
+  [s_account]="Cuenta del sistema %s"
+  [s_binary]="Programa"
+  [s_config]="Configuración"
+  [s_check]="Comprobación de la configuración"
+  [s_units]="Servicios systemd"
+  [s_firewall]="Cortafuegos"
+  [s_start]="Inicio del servicio"
+  [s_wait]="Esperando su respuesta"
+  [s_stop]="Quitando: %s"
+  [s_restart]="Reinicio del servicio"
+  [done_install]="Adekio está instalado e iniciado."
+  [done_update]="Adekio está actualizado."
+  [done_modify]="Cambio aplicado."
+  [done_uninstall]="Adekio está desinstalado."
+  [console_at]="Consola"
+  [first_login]="Primer acceso"
+  [first_login_text]="cuenta admin, contraseña provisional: %s"
+  [first_login_note]="Se cambia en el primer inicio de sesión; entonces se borra el archivo %s."
+  [https_note]="Sin certificado (HTTPS), las contraseñas y las sesiones viajan sin cifrar: active HTTPS antes de abrir la consola más allá de esta red (guía, sección HTTPS)."
+  [logs]="Registro"
+  [admin]="Administración"
+  [coll_connected]="El recolector está conectado a su servidor."
+  [coll_waiting]="El recolector funciona pero aún no ha llegado a su servidor: compruebe la dirección, el token y el cortafuegos (journalctl -u adekio-collector -n 50)."
+  [upd_confirm]="El servicio se reinicia (de uno a unos minutos). Se conservan la configuración y los datos; el servidor actualiza el esquema de la base de datos al arrancar."
+  [upd_backup]="Consejo: haga antes una copia de seguridad: sudo -u adekio %s backup --config %s"
+  [mod_title]="Modificar"
+  [mod_port]="Cambiar el puerto de la consola (actual: %s)"
+  [mod_db]="Cambiar la base de datos (actual: %s)"
+  [mod_coll]="Cambiar la conexión del recolector (servidor: %s)"
+  [mod_add_coll]="Añadir un recolector remoto"
+  [mod_add_server]="Añadir el servidor"
+  [mod_rem_coll]="Quitar el recolector (se conservan la configuración y los datos)"
+  [mod_rem_server]="Quitar el servidor (se conservan la configuración y los datos)"
+  [mod_back]="Volver"
+  [mod_confirm]="¿Aplicar?"
+  [un_title]="Desinstalar"
+  [un_list]="Se quitará: servicios, programa (%s)."
+  [un_db]="La base de datos nunca se toca."
+  [un_purge]="¿Borrar también la configuración y los datos (%s)?"
+  [un_purge_warn]="Borrado definitivo: configuración, clave secret.key, mediciones, registros. Sin la clave, las credenciales guardadas en la base de datos ya no se pueden descifrar."
+  [un_confirm]="¿Desinstalar?"
+  [un_kept]="Conservado: %s"
+  [log_at]="Detalles: %s"
+  [failed]="La operación no ha terminado bien."
+)
 
 # t key [args…]: text in the chosen language.
 t() {
   local key=$1 text
   shift
-  if [[ $ui_lang == fr ]]; then text=${FR[$key]-$key}; else text=${EN[$key]-$key}; fi
+  case $ui_lang in
+    fr) text=${FR[$key]-$key} ;;
+    es) text=${ES[$key]-$key} ;;
+    *) text=${EN[$key]-$key} ;;
+  esac
   # shellcheck disable=SC2059 # the texts are formats
   printf "$text" "$@"
 }
@@ -875,7 +1053,7 @@ confirm() {
     read -r -p "  $question [$hint] " answer
     answer=$(printf '%s' "${answer:-$default}" | tr '[:upper:]' '[:lower:]')
     case "$answer" in
-      y | yes | o | oui) return 0 ;;
+      y | yes | o | oui | s | si | sí) return 0 ;;
       n | no | non) return 1 ;;
     esac
   done
@@ -1012,16 +1190,19 @@ local_pg() {
 
 # step_pgdb: creates the account and the database in the PostgreSQL of this machine.
 step_pgdb() {
-  local exists
+  local exists sql msg
   exists=$(runuser -u postgres -- psql -tAc "select 1 from pg_roles where rolname = '$db_user'")
   local pass_sql=${db_pass//\'/\'\'}
   if [[ $exists == 1 ]]; then
-    runuser -u postgres -- psql -q -c "ALTER ROLE \"$db_user\" LOGIN PASSWORD '$pass_sql'"
-    echo "Role $db_user exists: password set"
+    sql="ALTER ROLE \"$db_user\" LOGIN PASSWORD '$pass_sql'"
+    msg="Role $db_user exists: password set"
   else
-    runuser -u postgres -- psql -q -c "CREATE ROLE \"$db_user\" LOGIN PASSWORD '$pass_sql'"
-    echo "Created role $db_user"
+    sql="CREATE ROLE \"$db_user\" LOGIN PASSWORD '$pass_sql'"
+    msg="Created role $db_user"
   fi
+  # Through the standard input: an argument is readable by every account of the machine (ps).
+  runuser -u postgres -- psql -q -v ON_ERROR_STOP=1 <<<"$sql"
+  echo "$msg"
   exists=$(runuser -u postgres -- psql -tAc "select 1 from pg_database where datname = '$db_name'")
   if [[ $exists != 1 ]]; then
     runuser -u postgres -- psql -q -c "CREATE DATABASE \"$db_name\" OWNER \"$db_user\""
@@ -1352,7 +1533,7 @@ ask_license() {
     ask answer "$(t lic_ask)" ""
     case "$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')" in
       l) ${PAGER:-less} "$lic" 2>/dev/null || more "$lic" ;;
-      o | oui | y | yes) return 0 ;;
+      o | oui | y | yes | s | si | sí) return 0 ;;
       n | non | no) say "  $(t lic_refused)"; exit 0 ;;
     esac
   done
@@ -1539,7 +1720,7 @@ do_guided_modify() {
       ask_port "${INST_PORT[server]}"
       confirm "$(t mod_confirm)" y || { modify_back=true; return 0; }
       use_component server
-      "$binary" config set --file "$CONF_FILE" --string "server.address=:$port"
+      set_config "$binary" "server.address=:$port"
       say ""
       STEP_N=0 STEP_TOTAL=2
       $open_firewall && STEP_TOTAL=3
@@ -1552,7 +1733,7 @@ do_guided_modify() {
       use_component server
       say ""
       STEP_N=0 STEP_TOTAL=2
-      "$binary" config set --file "$CONF_FILE" --string "database.url=$database_url"
+      set_config "$binary" "database.url=$database_url"
       restart_component server
       ;;
     coll)
@@ -1565,7 +1746,7 @@ do_guided_modify() {
         install -m 0640 -o root -g "$SERVICE_USER" "$ca_file" "$CONF_DIR/ca.pem"
         sets+=("collector.ca_file=$CONF_DIR/ca.pem")
       fi
-      "$binary" config set --file "$CONF_FILE" --string "${sets[@]}"
+      set_config "$binary" "${sets[@]}"
       "$binary" config set --file "$CONF_FILE" "collector.allow_http=$allow_http"
       say ""
       STEP_N=0 STEP_TOTAL=2

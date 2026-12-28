@@ -54,9 +54,10 @@ en lieu et place de la présente licence.
 ## 7. Données
 
 Le Logiciel s'installe et fonctionne sur les serveurs de l'Utilisateur. Les données qu'il traite restent sous le seul
-contrôle de l'Utilisateur et ne sont pas transmises à l'Éditeur. Seuls les services en ligne facultatifs (fonds de
-carte, images satellite, recherche d'adresse), que l'Utilisateur peut désactiver, interrogent des services publics
-tiers. L'Utilisateur est responsable de la sauvegarde de ses données.
+contrôle de l'Utilisateur et ne sont pas transmises à l'Éditeur. Seuls des services en ligne que l'Utilisateur peut
+désactiver (recherche quotidienne d'une nouvelle version sur GitHub, fonds de carte, images satellite, recherche
+d'adresse) et ceux qu'il configure lui-même se connectent à des services tiers. L'Utilisateur est responsable de la
+sauvegarde de ses données.
 
 ## 8. Garantie et responsabilité
 

@@ -9,7 +9,7 @@ server:
   # Listen address. ":8080" = every interface.
   address: ":8080"
   tls:
-    # HTTPS is enabled when both files are set (PEM format).
+    # HTTPS is enabled when both files are set (PEM format). A renewed certificate is read without a restart.
     cert_file: ""
     key_file: ""
   # Reverse proxies (nginx, HAProxy, IIS ARR, load balancer) in front of Adekio: their
@@ -102,6 +102,8 @@ backup:
 # must not reach the Internet; the check button and the uploaded files still work).
 update:
   auto_check: true
+  # Address of the release site, for a mirror (same API, signed releases). Empty: the public one.
+  source: ""
 
 # Mail server given at the installation (the wizard writes it here). At the first start with a
 # database, it is copied to Settings > Notifications, the password encrypted, then the password
@@ -109,7 +111,7 @@ update:
 # the console: this section is ignored.
 # Check it before any database: `adekio mail test --config <this file> --to <address>`.
 notifications:
-  # Language of the messages: fr or en.
+  # Language of the messages: fr, en or es.
   language: fr
   smtp:
     host: ""

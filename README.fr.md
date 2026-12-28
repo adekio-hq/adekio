@@ -38,7 +38,7 @@
 - **Une seule source de vérité.** L'inventaire et la supervision partagent les mêmes éléments : une alerte sait
   toujours de quel site, de quel contrat, de quel responsable et de quelles dépendances elle relève.
 - **Conçu pour rester chez vous.** Un seul programme, installé sur vos serveurs, avec votre base de données. Pas de
-  cloud, pas d'agent obligatoire, aucune donnée ne sort de votre réseau. Les licences sont vérifiées hors ligne.
+  cloud, pas d'agent obligatoire, vos données restent sur vos serveurs. Les licences sont vérifiées hors ligne.
 - **Léger à grande échelle.** Mesuré sur un portable 4 cœurs : 25 000 éléments et 50 000 capteurs interrogés chaque
   minute, avec un cœur et 1,3 Go de mémoire.
 
@@ -47,8 +47,8 @@
 | Domaine | Ce que vous obtenez |
 |---|---|
 | **Inventaire (CMDB)** | Éléments, classes et champs personnalisés, relations et graphe d'impact, historique complet, sites et entités, gestion des adresses IP, contrats et documents, import et export CSV. |
-| **Découverte** | Balayage SNMP du réseau avec liens LLDP / CDP, placement par tables MAC / ARP, VMware vCenter, Proxmox VE, AWS, Azure, GLPI Agent et Telegraf. |
-| **Supervision** | Ping, SNMP (toutes les interfaces, import de MIB, tables), HTTP, TLS, TCP, SSH et WinRM sans agent, contrôles SQL, DNS, LDAP, NTP et REST, Redfish et onduleurs, vSphere, Veeam, vos propres scripts (formats PRTG et Nagios). |
+| **Découverte** | Balayage SNMP du réseau avec liens LLDP / CDP, placement par tables MAC / ARP, balayage IP sans SNMP, Active Directory, VMware vCenter, Proxmox VE, Docker, Kubernetes, AWS, Azure, Microsoft Intune, Cisco Meraki, NetApp ONTAP, Dell PowerStore, GLPI Agent et Telegraf. |
+| **Supervision** | Ping, SNMP (toutes les interfaces, import de MIB, tables), HTTP, TLS, TCP, SSH et WinRM sans agent, contrôles SQL, DNS, LDAP, NTP et REST, Redfish et onduleurs, vSphere, Proxmox VE, Docker, Kubernetes, AWS, Azure, Veeam, Microsoft 365, messagerie (SMTP, IMAP, POP3), heartbeat reçu de vos tâches, vos propres scripts (formats PRTG et Nagios). |
 | **Réseau** | NetFlow, IPFIX et sFlow, syslog et traps SNMP, logs centralisés, sauvegarde des configurations avec différences, topologie des sites et météo des liens. |
 | **Alertes** | Seuils avec hystérésis, alertes en cascade selon les dépendances, fenêtres de maintenance, acquittements, incidents, e-mail, SMS, notifications push, Teams, Slack et webhooks. |
 | **Visualisation** | Tableaux de bord, globe 3D et cartes, écrans muraux avec liens kiosque, rapports de disponibilité. |

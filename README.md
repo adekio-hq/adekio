@@ -38,7 +38,7 @@
 - **One source of truth.** The inventory and the monitoring share the same items: an alert always knows which site,
   contract, owner and dependencies it concerns.
 - **Built to stay inside.** A single program, installed on your servers, with your database. No cloud, no agent
-  required, no data leaving your network. Licences are checked offline.
+  required, your data stays on your servers. Licences are checked offline.
 - **Light at scale.** Measured on a 4-core laptop: 25,000 items and 50,000 sensors polled every minute, with one core
   and 1.3 GB of memory.
 
@@ -47,8 +47,8 @@
 | Area | What you get |
 |---|---|
 | **Inventory (CMDB)** | Items, classes and custom fields, relations and impact graph, full history, sites and entities, IP address management, contracts and documents, CSV import and export. |
-| **Discovery** | SNMP network scan with LLDP / CDP links, MAC / ARP placement, VMware vCenter, Proxmox VE, AWS, Azure, GLPI Agent and Telegraf. |
-| **Monitoring** | Ping, SNMP (every interface, MIB import, tables), HTTP, TLS, TCP, agentless SSH and WinRM, SQL, DNS, LDAP, NTP and REST checks, Redfish and UPS, vSphere, Veeam, your own scripts (PRTG and Nagios formats). |
+| **Discovery** | SNMP network scan with LLDP / CDP links, MAC / ARP placement, IP sweep without SNMP, Active Directory, VMware vCenter, Proxmox VE, Docker, Kubernetes, AWS, Azure, Microsoft Intune, Cisco Meraki, NetApp ONTAP, Dell PowerStore, GLPI Agent and Telegraf. |
+| **Monitoring** | Ping, SNMP (every interface, MIB import, tables), HTTP, TLS, TCP, agentless SSH and WinRM, SQL, DNS, LDAP, NTP and REST checks, Redfish and UPS, vSphere, Proxmox VE, Docker, Kubernetes, AWS, Azure, Veeam, Microsoft 365, mail servers (SMTP, IMAP, POP3), heartbeats sent by your own jobs, your own scripts (PRTG and Nagios formats). |
 | **Network** | NetFlow, IPFIX and sFlow, syslog and SNMP traps, centralised logs, configuration backup with diffs, site topology and link weather. |
 | **Alerts** | Thresholds with hysteresis, cascading alerts from dependencies, maintenance windows, acknowledgements, incidents, e-mail, SMS, push notifications, Teams, Slack and webhooks. |
 | **Visualisation** | Dashboards, 3D globe and maps, wall screens with kiosk links, availability reports. |

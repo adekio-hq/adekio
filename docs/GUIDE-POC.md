@@ -85,15 +85,16 @@ d'un flux sortant vers le serveur (TCP 8080).
 | Adekio → serveurs DHCP (capteur DHCP, facultatif), réponse reçue sur le port client | sortant, puis entrant | UDP 67, puis UDP 68 |
 | Adekio → vCenter, AWS, Azure, Intune (Microsoft Graph), contrôleurs Redfish | sortant | TCP 443 (8006 pour Proxmox, 9419 pour Veeam) |
 | Adekio → moteurs Docker, clusters Kubernetes (facultatif) | sortant | TCP 2376 (2375 en HTTP), 6443 |
-| Équipements → Adekio : traps, syslog, NetFlow / IPFIX, sFlow (facultatif) | entrant | UDP 162, 514, 2055, 6343 |
-| Adekio → `api.github.com`, `github.com` : mise à jour depuis la console (facultatif) | sortant | TCP 443 |
+| Équipements → Adekio : traps, syslog, NetFlow / IPFIX, sFlow (facultatif) | entrant | UDP 162, 514, 2055, 6343 ; syslog aussi en TCP 514 et TLS 6514 si activés |
+| Adekio → `api.github.com`, `github.com` : recherche quotidienne d'une nouvelle version (`update.auto_check: false` l'arrête) et mise à jour depuis la console (facultatif) | sortant | TCP 443 |
 | Adekio → recherche d'adresse : `data.geopf.fr` (IGN), `photon.komoot.io` (facultatif) | sortant | TCP 443 (proxy : `HTTPS_PROXY`) |
 | Navigateurs → carte 2D détaillée : `tiles.openfreemap.org` (facultatif) | sortant | TCP 443 |
 | Navigateurs → images satellite du globe de près : `gibs.earthdata.nasa.gov` (facultatif) | sortant | TCP 443 |
 
 Les capteurs de services (HTTP, TCP, TLS, DNS, NTP, LDAP, SIP, SQL : 5432, 1433, 3306, 1521 pour Oracle) utilisent le
 port du service supervisé. Adekio ne
-contacte jamais les agents et n'interroge aucune boîte aux lettres (pas d'IMAP).
+contacte jamais les agents. Seuls les capteurs de messagerie, si vous en créez, ouvrent une connexion vers un serveur de
+messagerie (SMTP 25, 465 ou 587, IMAP 143 ou 993, POP3 110 ou 995).
 
 Côté équipements réseau, autorisez l'adresse du serveur Adekio (ou du collecteur) dans leurs listes d'accès SNMP
 (ACL, *community*) et SSH.
@@ -131,7 +132,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.9.8_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.9_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -180,8 +181,8 @@ URL à retenir : `sqlserver://adekio:<mot-de-passe>@127.0.0.1:1433?database=adek
 
 #### Étape 2 — Adekio
 
-Lancez **`Adekio-Setup-<version>.exe`** (Windows demande l'accord d'un administrateur). L'assistant, en français ou
-en anglais selon la langue de Windows, fait accepter la licence, choisir le **serveur** (et, si besoin, un collecteur
+Lancez **`Adekio-Setup-<version>.exe`** (Windows demande l'accord d'un administrateur). L'assistant, en français,
+en anglais ou en espagnol selon la langue de Windows, fait accepter la licence, choisir le **serveur** (et, si besoin, un collecteur
 sur la même machine), puis demande la base de données — type, serveur, port, base — et, avec **Créer la base et son
 compte** (coché pour une nouvelle installation), un compte administrateur de la base (`postgres`, `root` ; vide pour
 l'authentification Windows de SQL Server) : il crée la base et un compte du même nom au mot de passe tiré au hasard ; le
@@ -203,7 +204,7 @@ retirer le collecteur, changer le port, la base de données, la connexion du col
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.9.8_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.9_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -250,11 +251,11 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.9.8_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.9.9_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh
 ```
 
-Sans option, le script **guide l'installation** dans le terminal (français ou anglais selon la langue du système,
+Sans option, le script **guide l'installation** dans le terminal (français, anglais ou espagnol selon la langue du système,
 `--lang` pour choisir) : licence, composants (serveur, collecteur ou les deux), base de données testée avant de
 continuer — avec PostgreSQL sur la même machine, il propose de **créer lui-même le compte et la base** (mot de passe
 généré : les deux commandes `CREATE` de l'étape 1 deviennent inutiles) —, port de la console et ouverture du pare-feu
@@ -284,7 +285,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.9.8
+ADEKIO_VERSION=1.9.9
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -484,7 +485,8 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
   ne connaît plus (supprimé, désactivé : le filtre AD livré écarte les comptes désactivés ; un filtre saisi à la main
   doit garder `(!(userAccountControl:1.2.840.113556.1.4.803:=2))`, sinon un compte désactivé reste actif ; ou sorti de la
   base) est
-  **désactivé** dans Adekio, ses sessions et ses jetons d'API prennent fin aussitôt ; il est réactivé s'il revient. Nom,
+  **désactivé** dans Adekio, ses sessions et ses jetons d'API prennent fin aussitôt ; il est réactivé s'il revient, sauf
+  si un administrateur l'a désactivé lui-même. Nom,
   e-mail et groupes suivent l'annuaire. Rien n'est désactivé si l'annuaire ne répond pas ou si la moitié de ses comptes
   disparaissaient d'un coup (base ou filtre modifié par erreur) : la fiche de l'annuaire affiche alors la raison. Un
   fournisseur OpenID Connect ou SAML ne s'interroge pas : ses comptes sont vérifiés à leur connexion.
@@ -502,7 +504,7 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
   pour qu'un tiers ne puisse pas empêcher son titulaire d'entrer. Les jetons d'API se créent depuis une session ouverte
   (pas avec un autre jeton) ; de même, le profil, le mot de passe, la double authentification et les clés d'accès ne se
   changent pas avec un jeton. Une réinitialisation du mot de passe ou de la double authentification par un administrateur
-  ferme les sessions du compte et révoque ses jetons.
+  ferme les sessions du compte, révoque ses jetons et retire ses clés d'accès.
 - **Jetons limités et comptes de service** : un jeton peut être limité à la *Lecture seule*, à des droits choisis (grille
   des rôles) et à une entité ; il n'a jamais plus de droits que son compte. Un **compte de service** (*Nouveau compte* >
   *Compte de service*) n'a ni mot de passe ni connexion : ses droits viennent de ses rôles et groupes, ses jetons se
@@ -512,8 +514,8 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
   **Double authentification obligatoire** l'impose aux comptes locaux du rôle (Administrateur compris) : ils la configurent
   à leur prochaine connexion avant d'accéder à Adekio. Téléphone perdu : *Comptes* > menu du compte > *Retirer la double
   authentification* (retire aussi les clés d'accès). Les comptes d'annuaire utilisent celle de leur fournisseur d'identité.
-- **Clés d'accès (passkeys) et clés de sécurité** (comptes locaux) : *Mon compte* > *Clés d'accès* > *Ajouter une clé* :
-  une clé d'accès du téléphone ou de l'ordinateur (Windows Hello, Touch ID, gestionnaire de mots de passe) ou une clé
+- **Clés d'accès (passkeys) et clés de sécurité** (comptes locaux) : *Mon compte* > *Clés d'accès* > *Ajouter une clé* (le mot de passe
+  du compte est demandé) : une clé d'accès du téléphone ou de l'ordinateur (Windows Hello, Touch ID, gestionnaire de mots de passe) ou une clé
   USB / NFC (YubiKey…). Une clé sert de **second facteur** après le mot de passe (*Utiliser une clé d'accès*), et de
   **connexion sans mot de passe** (*Se connecter avec une clé d'accès*) quand elle vérifie le code PIN, l'empreinte ou le
   visage. Elle satisfait la double authentification obligatoire d'un rôle ; la première clé donne 10 codes de secours.
@@ -746,8 +748,8 @@ terminaux et écrans (souvent éteints). Limites : les adresses MAC **aléatoire
 Windows) ne servent pas d'identifiant ; un appareil qui ne répond ni au ping ni sur aucun port (pare-feu du poste) reste
 invisible ; le nom donné par le DNS inverse peut être périmé.
 
-**Être prévenu d'un nouvel appareil** : une règle de notification avec l'événement *Nouvel élément découvert*
-(§ 6.6) annonce chaque élément qu'une découverte crée (balayage IP, SNMP, plateformes, annuaire, Intune, agents), avec
+**Être prévenu d'un nouvel appareil** : une règle de notification avec l'événement *Nouvel élément créé par
+une découverte* (§ 6.6) annonce chaque élément qu'une découverte crée (balayage IP, SNMP, plateformes, annuaire, Intune, agents), avec
 sa classe, son adresse et la source ; un élément déjà connu n'est pas annoncé. Exemple : « nouveaux équipements du site
 de Lyon » (condition *Lieu*) vers l'équipe réseau.
 
@@ -1073,7 +1075,8 @@ maintenance sur chacune d'elles.
 **Paramètres > Notifications** :
 
 1. **Serveur de messagerie** : relais SMTP du client (adresse, port, sécurité, compte éventuel, expéditeur), langue des
-   messages, adresse publique d'Adekio (pour les liens) ; bouton *Envoyer un e-mail de test*. Les e-mails partent mis
+   messages, adresse publique d'Adekio (pour les liens) ; bouton *Envoyer un e-mail de test*. Changer de serveur (adresse,
+   port, sécurité) redemande le mot de passe. Les e-mails partent mis
    en page (HTML, avec une partie texte pour les messageries qui l'affichent seule).
    - **Lien « Acquitter » dans les e-mails** (désactivé par défaut, exige l'adresse publique) : un e-mail sur une alerte
      ouverte, envoyé à un **compte** de la plateforme (rôle ou personne d'astreinte, pas une adresse fixe), porte un
@@ -1085,7 +1088,8 @@ maintenance sur chacune d'elles.
 2. **Canaux** > *Nouveau canal* : **E-mail** (adresses fixes, et/ou les titulaires d'un rôle sur l'entité de
    l'élément) ou **Webhook** (JSON complet, `{"text": …}` pour Slack, Mattermost, Rocket.Chat, Google Chat, ou
    **Microsoft Teams** : dans Teams, Flux de travail › « Publier dans un canal lorsqu'une requête webhook est reçue »,
-   puis coller l'URL ; signature HMAC facultative), **SMS**, **Notification push** ou **Script**. Bouton *Tester*.
+   puis coller l'URL ; signature HMAC facultative), **SMS**, **Notification push** ou **Script**. Bouton *Tester*. Changer l'adresse d'un
+   canal redemande son secret (clé d'API, jeton, signature).
    - **SMS** : numéros fixes et/ou titulaires d'un rôle qui ont saisi leur **mobile** (*Mon compte*, ou
      *Utilisateurs* par un administrateur ; format international `+33 6 12 34 56 78`), et la personne d'astreinte.
      Envoi par **Twilio** (Account SID, Auth token, expéditeur) ou par une **requête HTTP** décrite champ par champ
@@ -1109,7 +1113,7 @@ maintenance sur chacune d'elles.
    facultatif : par exemple « les serveurs et VM étiquetés *prod* du site de Lyon » vers l'équipe système, « les
    commutateurs et pare-feu » vers l'équipe réseau), gravité minimale, événements (ouverture,
    aggravation, résolution, **acquittement** avec son commentaire, **réouverture**, **collecteur injoignable**,
-   **échéance d'un contrat**, **objectif de service menacé ou manqué** § 6.7, **nouvel élément découvert** § 5.6),
+   **échéance d'un contrat**, **objectif de service menacé ou manqué** § 6.7, **nouvel élément créé par une découverte** § 5.6),
    canaux, rappel tant qu'une alerte reste
    ouverte.
    - **Critiques seulement** : un avertissement qui devient critique compte comme une ouverture (après le délai de la
@@ -1211,7 +1215,7 @@ Menu **Écrans** (droit *Gérer les écrans*, donné au profil Administrateur ; 
 pour le responsable du NOC) : *Nouvel écran* > nom, **entité** (l'écran ne montre que ses éléments), taille (Full HD,
 4K, portrait…), thème. L'éditeur s'ouvre :
 
-- **palette** à gauche : cliquez un widget ou glissez-le sur l'écran ; déplacez et redimensionnez-le à la souris
+- **Widgets**, à gauche : cliquez un widget ou glissez-le sur l'écran ; déplacez et redimensionnez-le à la souris
   (grille magnétique, Alt pour placer librement), flèches pour ajuster, Suppr pour retirer, Ctrl+Z / Ctrl+Y,
   Ctrl+S pour enregistrer ;
 - **propriétés** à droite : l'élément ou le groupe (lieu, étiquette, classe, entité), la mesure, la période, le style ;
@@ -1358,7 +1362,7 @@ le compte du service (`NT SERVICE\Adekio` sous Windows) : donnez-lui les droits 
   interfaces, stockage, matériel, branche du constructeur…), avec l'identifiant de la supervision ou un autre ;
   « Copier l'OID » pour en faire une vérification.
 - Dans un profil SNMP, une vérification peut avoir des **états par valeur** au lieu de seuils : « Reprendre les valeurs
-  de la MIB » remplit l'énumération (ifOperStatus : up, down…) et propose un état pour chacune, à relire.
+  de … » remplit l'énumération (ifOperStatus : up, down…) et propose un état pour chacune, à relire.
 - Profil SNMP avec les interfaces : **seuils d'utilisation** (% de la vitesse, dans le sens le plus chargé) et
   **d'erreurs par seconde** sur chaque port actif et connecté ; le message nomme le port (« Gi0/2: 95.0 % in »).
 - **Tableaux SNMP** (une série par ligne) : cochez *Colonne d'un
@@ -1702,11 +1706,12 @@ texte du sysDescr, classe, fabricant, modèle) et propose des capteurs. **L'équ
 serveur ou par le collecteur de son site) : seuls les capteurs dont les OID répondent sont créés, un capteur déjà
 présent n'est pas dupliqué, et le quota de l'entité s'applique.
 
-- **Paramètres > Supervision > Modèles** : la **bibliothèque livrée** (25 modèles) — système MIB-2, ressources du
+- **Paramètres > Supervision > Modèles** : la **bibliothèque livrée** (31 modèles) — système MIB-2, ressources du
   système (processeurs, mémoire, stockage), Linux / Unix Net-SNMP, capteurs matériels ENTITY-SENSOR, pile TCP/IP,
   spanning tree, PoE, VRRP, sessions BGP, voisins OSPF, onduleurs (UPS-MIB), imprimantes (Printer-MIB : consommables,
-  bacs, alertes) ; constructeurs : Cisco, Juniper, HPE Aruba / ProCurve, Huawei, H3C / Comware, MikroTik, Fortinet,
-  Palo Alto, Check Point, Dell iDRAC, HPE iLO, Synology, APC. Les modèles des MIB standard s'appuient sur les RFC ;
+  bacs, alertes) ; constructeurs : Cisco (dont contrôleurs Wi-Fi et IP SLA), Juniper, HPE Aruba / ProCurve, Huawei,
+  H3C / Comware, MikroTik, Ubiquiti UniFi, Fortinet, Palo Alto, Check Point, Dell iDRAC, HPE iLO, Synology, QNAP,
+  TrueNAS, APC. Les modèles des MIB standard s'appuient sur les RFC ;
   **les OID des constructeurs viennent de leur documentation et n'ont pas encore été vérifiés sur de vrais
   équipements** : un capteur qui ne répond pas n'est simplement pas créé.
 - **Vos modèles** : *Nouveau modèle* (critères de reconnaissance, puis les **profils** à ajouter, un « principal » qui
