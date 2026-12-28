@@ -9,8 +9,8 @@
 #   sudo ./install.sh --yes               upgrade without questions, configuration kept
 #
 # With options, the script runs without questions. Re-running it upgrades the binary and keeps
-# the existing configuration (a collector gets its new server address and token when they are
-# given); an older version than the installed one is refused unless --allow-downgrade is given.
+# the existing configuration (a port, a database URL, or the server address and token of a
+# collector replace the old ones when they are given); an older version than the installed one is refused unless --allow-downgrade is given.
 # The database URL and the token may come from ADEKIO_DATABASE_URL and ADEKIO_COLLECTOR_TOKEN
 # instead (kept out of the shell history).
 set -euo pipefail
@@ -39,7 +39,7 @@ interactive=false
 ui_lang=""
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -187,23 +187,50 @@ step_binary() {
       echo "warning: installing version $new over the newer version $old (--allow-downgrade)" >&2
     fi
   fi
-  # Replaced atomically (safe while the service runs).
+  # Replaced atomically (safe while the service runs), once the copy is complete: on a full disk
+  # the installed program stays.
   install -d -m 0755 "$BIN_DIR"
-  install -m 0755 "$binary" "$BIN_DIR/adekio.new"
+  if ! install -m 0755 "$binary" "$BIN_DIR/adekio.new" || ! cmp -s "$binary" "$BIN_DIR/adekio.new"; then
+    rm -f "$BIN_DIR/adekio.new"
+    die "copying the program to $BIN_DIR failed (disk full?): the installed program was not changed"
+  fi
   mv -f "$BIN_DIR/adekio.new" "$BIN_DIR/adekio"
   echo "Installed $("$BIN_DIR/adekio" version)"
 }
 
+# Written beside, then put in place: a full disk never leaves a truncated configuration.
 write_config() {
-  (
-    umask 027
-    cat >"$CONF_FILE"
-  )
-  chown root:"$SERVICE_USER" "$CONF_FILE"
+  if ! (umask 027 && cat >"$CONF_FILE.new") || ! chown root:"$SERVICE_USER" "$CONF_FILE.new"; then
+    rm -f "$CONF_FILE.new"
+    die "writing $CONF_FILE failed (disk full?)"
+  fi
+  mv -f "$CONF_FILE.new" "$CONF_FILE"
 }
 
-# Configuration, readable by the service only: created once and never overwritten, except the
-# connection of a collector given again (new token).
+# update_config: writes the choices given for a server into the configuration already there, so
+# that it never keeps the address of another database than the one just prepared.
+update_config() {
+  local sets=() address
+  [[ -n $database_url ]] && sets+=("database.url=$database_url")
+  if $port_given; then
+    address=$("$BIN_DIR/adekio" config get --file "$CONF_FILE" server.address 2>/dev/null) || address=""
+    [[ $address == *:* ]] || address=:
+    sets+=("server.address=${address%:*}:$port")
+  fi
+  [[ -n ${ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL-} ]] && sets+=("security.initial_admin_email=$ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL")
+  if [[ -n ${ADEKIO_NOTIFICATIONS_SMTP_HOST-} ]]; then
+    "$BIN_DIR/adekio" config set --file "$CONF_FILE" "notifications.smtp.port=${ADEKIO_NOTIFICATIONS_SMTP_PORT:-25}" || die "cannot change $CONF_FILE"
+    sets+=("notifications.language=${ADEKIO_NOTIFICATIONS_LANGUAGE:-fr}" "notifications.smtp.host=$ADEKIO_NOTIFICATIONS_SMTP_HOST"
+      "notifications.smtp.security=${ADEKIO_NOTIFICATIONS_SMTP_SECURITY:-starttls}" "notifications.smtp.username=${ADEKIO_NOTIFICATIONS_SMTP_USERNAME-}"
+      "notifications.smtp.password=${ADEKIO_NOTIFICATIONS_SMTP_PASSWORD-}" "notifications.smtp.from=${ADEKIO_NOTIFICATIONS_SMTP_FROM-}")
+  fi
+  ((${#sets[@]})) || return 0
+  "$BIN_DIR/adekio" config set --file "$CONF_FILE" --string "${sets[@]}" || die "cannot change $CONF_FILE"
+  echo "Changed in $CONF_FILE: $(printf '%s\n' "${sets[@]%%=*}" | paste -sd ' ')"
+}
+
+# Configuration, readable by the service only: created once and never overwritten, except what is
+# given again (port and database of a server, connection of a collector).
 step_config() {
   install -d -m 0750 -o root -g "$SERVICE_USER" "$CONF_DIR"
   if $collector && [[ -n $token ]]; then
@@ -246,6 +273,7 @@ EOF
     echo "Created $CONF_FILE"
   else
     echo "Keeping existing $CONF_FILE"
+    $collector || update_config
   fi
 }
 
@@ -371,7 +399,7 @@ step_wait() {
   LISTEN_PORT=${LISTEN_PORT:-$port}
   while ((SECONDS < deadline)); do
     if "$BIN_DIR/adekio" healthcheck --config "$CONF_FILE" >/dev/null 2>&1; then
-      echo "Adekio is running: http://$(host_name):$LISTEN_PORT"
+      echo "Adekio is running: $(console_url "$BIN_DIR/adekio" "$LISTEN_PORT")"
       if [[ -f "$DATA_DIR/initial-admin-password.txt" ]]; then
         echo "First sign-in: user admin, temporary password in $DATA_DIR/initial-admin-password.txt"
         echo "(readable by root only; to change at the first sign-in, then the file is deleted)"
@@ -389,6 +417,14 @@ step_wait() {
     sleep 2
   done
   die "service not healthy after ${HEALTH_TIMEOUT_S}s; see: journalctl -u $SERVICE -n 50"
+}
+
+# console_url program port: the address of the console, https:// when its configuration has a
+# certificate.
+console_url() {
+  local scheme=http
+  if [[ -f $CONF_FILE && -n $("$1" config get --file "$CONF_FILE" server.tls.cert_file 2>/dev/null) ]]; then scheme=https; fi
+  printf '%s://%s:%s' "$scheme" "$(host_name)" "$2"
 }
 
 host_name() {
@@ -525,6 +561,10 @@ FR=(
   [db_err_host]="serveur « %s » introuvable."
   [db_err_timeout]="%s ne répond pas (délai dépassé)."
   [db_later]="La base sera créée pendant l’installation."
+  [kept_title]="Installation précédente"
+  [kept_text]="Cette machine garde la configuration d’une installation précédente (%s), avec la base %s."
+  [kept_ask]="La reprendre telle quelle ? (Non : répondre aux questions, elle sera modifiée)"
+  [kept_anyway]="La reprendre quand même ? (Non : répondre aux questions)"
   [net_title]="Console web"
   [net_port]="Port HTTP de la console"
   [net_busy]="Le port %s est déjà utilisé sur cette machine."
@@ -676,6 +716,10 @@ EN=(
   [db_err_host]="server \"%s\" not found."
   [db_err_timeout]="%s does not answer (timeout)."
   [db_later]="The database will be created during the installation."
+  [kept_title]="Previous installation"
+  [kept_text]="This machine kept the configuration of a previous installation (%s), with the database %s."
+  [kept_ask]="Use it again as it is? (No: answer the questions, it will be changed)"
+  [kept_anyway]="Use it anyway? (No: answer the questions)"
   [net_title]="Web console"
   [net_port]="HTTP port of the console"
   [net_busy]="Port %s is already used on this machine."
@@ -914,8 +958,13 @@ run() {
   echo "---- $label" >>"$LOG"
   spinner &
   SPIN_PID=$!
+  # Not in a condition (if, ||): bash would then ignore set -e, and a step would go on after a failure.
   set +e
-  (IN_STEP=1 && "$@") >>"$LOG" 2>&1
+  (
+    set -e
+    IN_STEP=1
+    "$@"
+  ) >>"$LOG" 2>&1
   status=$?
   set -e
   kill "$SPIN_PID" 2>/dev/null
@@ -1101,6 +1150,9 @@ ask_database() {
 
 db_pass_raw=""
 db_query=""
+create_pg=false
+reuse_conf=false
+kept_url=""
 # db_url: the address of the database from the answers (user and password percent-encoded).
 db_url() {
   local pass host=$db_host q=""
@@ -1126,6 +1178,40 @@ db_url() {
   esac
 }
 
+# use_kept: a server configuration left by an uninstallation is used again as it is, if the
+# administrator wants it and its database answers; true when no question is left to ask. Otherwise
+# the answers are written into it (update_config).
+use_kept() {
+  local url msg fw
+  use_component server
+  reuse_conf=false
+  [[ -f $CONF_FILE ]] || return 1
+  url=$(config_get "$CONF_FILE" database.url)
+  [[ -n $url ]] || return 1
+  title "$(t kept_title)"
+  wrap "$(t kept_text "$CONF_FILE" "$(redact "$url")")"
+  confirm "$(t kept_ask)" y || return 1
+  printf '  %s ' "$(t db_testing)" >&3
+  if msg=$(test_db "$url"); then
+    say "${GREEN}$OK $(t db_ok)${RESET}"
+  else
+    say "${RED}$KO${RESET}"
+    wrap "${RED}$(t db_fail "$msg")${RESET}"
+    confirm "$(t kept_anyway)" n || return 1
+  fi
+  reuse_conf=true
+  create_pg=false
+  database_url=""
+  kept_url=$url
+  port=$(config_get "$CONF_FILE" server.address | sed -n 's/.*:\([0-9]*\)$/\1/p')
+  port=${port:-8080}
+  open_firewall=false
+  fw=$(firewall_name)
+  if [[ -n $fw ]] && confirm "$(t net_fw "$port" "$fw")" y; then
+    open_firewall=true
+  fi
+}
+
 # ask_port [current]: the port of the console, free on this machine.
 ask_port() {
   local current=${1-} answer fw
@@ -1143,6 +1229,7 @@ ask_port() {
     break
   done
   port=$answer
+  port_given=true
   open_firewall=false
   fw=$(firewall_name)
   if [[ -n $fw ]] && confirm "$(t net_fw "$port" "$fw")" y; then
@@ -1279,16 +1366,18 @@ kv() {
 # finish_server: address of the console and first sign-in.
 finish_server() {
   use_component server
-  local p
+  local p url
   p=$(config_get "$CONF_FILE" server.address | sed -n 's/.*:\([0-9]*\)$/\1/p')
   say ""
-  kv "$(t console_at)" "${BOLD}http://$(host_name):${p:-$port}${RESET}"
+  url=$(console_url "$binary" "${p:-$port}")
+  kv "$(t console_at)" "${BOLD}$url${RESET}"
   if [[ -f $DATA_DIR/initial-admin-password.txt ]]; then
     kv "$(t first_login)" "$(t first_login_text "${BOLD}$(head -n 1 "$DATA_DIR/initial-admin-password.txt")${RESET}")"
     kv "" "${DIM}$(t first_login_note "$DATA_DIR/initial-admin-password.txt")${RESET}"
   fi
   kv "$(t logs)" "journalctl -u adekio -f"
   kv "$(t admin)" "sudo adekio-admin"
+  [[ $url == https:* ]] && return 0
   say ""
   wrap "${DIM}$(t https_note)${RESET}"
 }
@@ -1324,9 +1413,11 @@ do_guided_install() {
   done
   for c in "${comps[@]}"; do
     if [[ $c == server ]]; then
-      ask_database
-      ask_port
-      ask_mail
+      if ! use_kept; then
+        ask_database
+        ask_port
+        ask_mail
+      fi
     else
       ask_collector
     fi
@@ -1340,9 +1431,9 @@ do_guided_install() {
     kv "$(t sum_conf)" "$CONF_FILE"
     kv "$(t sum_data)" "$DATA_DIR"
     if [[ $c == server ]]; then
-      kv "$(t sum_db)" "$(redact "$database_url")"
-      kv "$(t sum_console)" "http://$(host_name):$port"
-      if [[ -n $mail_host ]]; then kv "$(t sum_mail)" "$mail_host ($mail_from)"; else kv "$(t sum_mail)" "$(t sum_mail_none)"; fi
+      kv "$(t sum_db)" "$(redact "${database_url:-$kept_url}")"
+      kv "$(t sum_console)" "$(console_url "$binary" "$port")"
+      if $reuse_conf; then :; elif [[ -n $mail_host ]]; then kv "$(t sum_mail)" "$mail_host ($mail_from)"; else kv "$(t sum_mail)" "$(t sum_mail_none)"; fi
       [[ -n $mail_admin ]] && kv "$(t sum_admin)" "$mail_admin"
       if $open_firewall; then kv "$(t sum_fw)" "$(t sum_fw_open "$port" "$(firewall_name)")"; else kv "$(t sum_fw)" "$(t sum_fw_none)"; fi
     else
@@ -1414,6 +1505,7 @@ restart_component() {
   run "$(t s_restart)" step_start_and_wait
 }
 
+# Sets modify_back when nothing was changed (back to the menu).
 do_guided_modify() {
   local answer options=() actions=() i after=""
   title "$(t mod_title)"
@@ -1436,7 +1528,7 @@ do_guided_modify() {
   say "    0  $(t mod_back)"
   while :; do
     ask answer "$(t choice)" ""
-    [[ $answer == 0 ]] && return 1
+    [[ $answer == 0 ]] && { modify_back=true; return 0; }
     if [[ $answer =~ ^[0-9]+$ ]] && ((answer >= 1 && answer <= ${#options[@]})); then
       break
     fi
@@ -1445,7 +1537,7 @@ do_guided_modify() {
   case "${actions[answer - 1]}" in
     port)
       ask_port "${INST_PORT[server]}"
-      confirm "$(t mod_confirm)" y || return 1
+      confirm "$(t mod_confirm)" y || { modify_back=true; return 0; }
       use_component server
       "$binary" config set --file "$CONF_FILE" --string "server.address=:$port"
       say ""
@@ -1456,7 +1548,7 @@ do_guided_modify() {
       ;;
     db)
       ask_database keep
-      confirm "$(t mod_confirm)" y || return 1
+      confirm "$(t mod_confirm)" y || { modify_back=true; return 0; }
       use_component server
       say ""
       STEP_N=0 STEP_TOTAL=2
@@ -1465,7 +1557,7 @@ do_guided_modify() {
       ;;
     coll)
       ask_collector keep
-      confirm "$(t mod_confirm)" y || return 1
+      confirm "$(t mod_confirm)" y || { modify_back=true; return 0; }
       use_component collector
       local sets=("collector.server_url=$server_url")
       [[ -n $token ]] && sets+=("collector.token=$token")
@@ -1482,17 +1574,19 @@ do_guided_modify() {
       ;;
     add_coll)
       ask_collector
-      confirm "$(t mod_confirm)" y || return 1
+      confirm "$(t mod_confirm)" y || { modify_back=true; return 0; }
       say ""
       STEP_TOTAL=6 STEP_N=0
       install_component collector
       after=collector
       ;;
     add_server)
-      ask_database
-      ask_port
-      ask_mail
-      confirm "$(t mod_confirm)" y || return 1
+      if ! use_kept; then
+        ask_database
+        ask_port
+        ask_mail
+      fi
+      confirm "$(t mod_confirm)" y || { modify_back=true; return 0; }
       say ""
       STEP_TOTAL=6 STEP_N=0
       $open_firewall && STEP_TOTAL=7
@@ -1503,7 +1597,7 @@ do_guided_modify() {
     rem_coll | rem_server)
       local comp=collector
       [[ ${actions[answer - 1]} == rem_server ]] && comp=server
-      confirm "$(t mod_confirm)" n || return 1
+      confirm "$(t mod_confirm)" n || { modify_back=true; return 0; }
       use_component "$comp"
       purge=false
       say ""
@@ -1573,7 +1667,10 @@ main_menu() {
       [[ -n ${INST_ACTIVE[$c]} ]] && state=$(t active)
       [[ ${INST_VER[$c]} == "?" ]] && state=$(t broken)
       local extra=""
-      [[ $c == server && -n ${INST_PORT[$c]} ]] && extra=" $DOT http://$(host_name):${INST_PORT[$c]}"
+      if [[ $c == server && -n ${INST_PORT[$c]} ]]; then
+        use_component server
+        extra=" $DOT $(console_url "$binary" "${INST_PORT[$c]}")"
+      fi
       [[ $c == collector && -n ${INST_URL[$c]} ]] && extra=" $DOT ${INST_URL[$c]}"
       printf '    %s %s %s %s%s\n' "$(pad "$(t "$c")" 20)" "${BOLD}${INST_VER[$c]}${RESET}" "$DOT" "$state" "$extra" >&3
     else
@@ -1639,7 +1736,10 @@ while :; do
     update) do_guided_update; break ;;
     uninstall) do_guided_uninstall; break ;;
     modify)
-      if do_guided_modify; then break; fi
+      # Not "if do_guided_modify": see run.
+      modify_back=false
+      do_guided_modify
+      $modify_back || break
       detect
       ;;
   esac

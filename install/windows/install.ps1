@@ -7,7 +7,8 @@
     The server runs under the virtual account "NT SERVICE\Adekio" (no password, least
     privilege), starts in delayed-automatic mode (a local SQL Server starts first) and is
     restarted automatically on failure. Re-running the script upgrades the binary and keeps
-    the existing configuration; it refuses an older version than the installed one unless
+    the existing configuration, wherever the service reads it (-Port and -DatabaseUrl, when given,
+    replace its values); it refuses an older version than the installed one unless
     -AllowDowngrade is given. Compatible with Windows PowerShell 5.1.
 
     The installation program (Adekio-Setup-<version>.exe) runs this script with -Progress: it then
@@ -104,6 +105,29 @@ $HealthTimeoutSeconds = 90
 $ExePath = Join-Path $InstallDir 'adekio.exe'
 $ConfigPath = Join-Path $DataDir 'config.yaml'
 $LogPath = Join-Path $DataDir "logs\$LogName"
+
+# The configuration of an installed service is the one it reads: the data directory may have been
+# moved since (data_dir), or chosen at the first installation and not given again. Looking for it
+# in the data directory would create a second one, without a database.
+$installed = Get-CimInstance -ClassName Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+if ($installed -and $installed.PathName -match '--config\s+"?([^"]+?)"?\s*$' -and (Test-Path -LiteralPath $Matches[1] -PathType Leaf)) {
+    $ConfigPath = $Matches[1]
+    if (-not $Uninstall) {
+        $match = Select-String -LiteralPath $ConfigPath -Pattern '^data_dir:\s*["'']?([^"''#]+?)["'']?\s*(#.*)?$' | Select-Object -First 1
+        if ($match) {
+            $configured = $match.Matches[0].Groups[1].Value -replace '/', '\'
+            if ([IO.Path]::IsPathRooted($configured)) { $DataDir = $configured }
+        } else {
+            $DataDir = Split-Path -Parent $ConfigPath
+        }
+        $LogPath = Join-Path $DataDir "logs\$LogName"
+        $match = Select-String -LiteralPath $ConfigPath -Pattern '^\s+file:\s*["'']?([^"''#]+?)["'']?\s*(#.*)?$' | Select-Object -First 1
+        if ($match) {
+            $configured = $match.Matches[0].Groups[1].Value -replace '/', '\'
+            if ([IO.Path]::IsPathRooted($configured)) { $LogPath = $configured }
+        }
+    }
+}
 
 function Get-AdekioService {
     Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
@@ -210,9 +234,60 @@ function Compare-AdekioVersion {
     return 0
 }
 
+# Written beside, then put in place: a full disk never leaves a truncated configuration.
 function Write-Config {
     param([Parameter(Mandatory)][string]$Content)
-    [System.IO.File]::WriteAllText($ConfigPath, $Content, (New-Object System.Text.UTF8Encoding($false)))
+    try {
+        [System.IO.File]::WriteAllText("$ConfigPath.new", $Content, (New-Object System.Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath "$ConfigPath.new" -Destination $ConfigPath -Force
+    } finally {
+        Remove-Item -LiteralPath "$ConfigPath.new" -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Value of a key of the configuration, empty when it is not set.
+function Get-ConfigValue {
+    param([Parameter(Mandatory)][string]$Key)
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        return "$(& $ExePath config get --file $ConfigPath $Key 2>$null)"
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+# Writes the choices given for a server into the configuration already there, so that it never
+# keeps the address of another database than the one just prepared.
+function Update-Config {
+    $values = @()
+    if ($DatabaseUrl) { $values += "database.url=$DatabaseUrl" }
+    if ($PortGiven) {
+        $address = Get-ConfigValue 'server.address'
+        $listen = ''
+        if ($address -match '^(.*):[^:]*$') { $listen = $Matches[1] }
+        $values += "server.address=${listen}:$Port"
+    }
+    if ($env:ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL) { $values += "security.initial_admin_email=$env:ADEKIO_SECURITY_INITIAL_ADMIN_EMAIL" }
+    if ($env:ADEKIO_NOTIFICATIONS_SMTP_HOST) {
+        $smtp = @{ host = $env:ADEKIO_NOTIFICATIONS_SMTP_HOST; security = $env:ADEKIO_NOTIFICATIONS_SMTP_SECURITY
+            username = $env:ADEKIO_NOTIFICATIONS_SMTP_USERNAME; password = $env:ADEKIO_NOTIFICATIONS_SMTP_PASSWORD; from = $env:ADEKIO_NOTIFICATIONS_SMTP_FROM }
+        if (-not $smtp.security) { $smtp.security = 'starttls' }
+        foreach ($key in $smtp.Keys) { $values += "notifications.smtp.$key=$($smtp[$key])" }
+        if ($env:ADEKIO_NOTIFICATIONS_LANGUAGE) { $values += "notifications.language=$env:ADEKIO_NOTIFICATIONS_LANGUAGE" }
+        $smtpPort = 25
+        if ($env:ADEKIO_NOTIFICATIONS_SMTP_PORT) { $smtpPort = $env:ADEKIO_NOTIFICATIONS_SMTP_PORT }
+        if ((Invoke-Adekio -Arguments @('config', 'set', '--file', $ConfigPath, "notifications.smtp.port=$smtpPort")) -ne 0) {
+            throw "Cannot change $ConfigPath"
+        }
+    }
+    if ($values.Count -eq 0) { return }
+    # Windows PowerShell 5.1 does not escape the double quotes of an argument.
+    $escaped = @($values | ForEach-Object { if ($PSVersionTable.PSVersion.Major -lt 7) { ($_ -replace '(\\*)"', '$1$1\"') } else { $_ } })
+    if ((Invoke-Adekio -Arguments (@('config', 'set', '--file', $ConfigPath, '--string') + $escaped)) -ne 0) {
+        throw "Cannot change $ConfigPath"
+    }
+    Write-Host "Changed in ${ConfigPath}: $(($values | ForEach-Object { ($_ -split '=', 2)[0] }) -join ' ')"
 }
 
 # ---- Uninstall -----------------------------------------------------------------
@@ -238,6 +313,10 @@ if ($Uninstall) {
         Write-Marker -Kind 'step' -Value 'purge'
         if (Test-Path $DataDir) {
             Remove-Item -Path $DataDir -Recurse -Force
+        }
+        # The data directory may have been moved away from the configuration.
+        if (Test-Path -LiteralPath $ConfigPath) {
+            Remove-Item -LiteralPath $ConfigPath -Force
         }
         Write-Host "$DisplayName removed, including configuration and data."
     } else {
@@ -272,7 +351,8 @@ if ($Collector) {
 
 # Upgrade of the server: without -Port, the port of the existing configuration is kept (firewall
 # rule and address shown at the end).
-if (-not $Collector -and -not $PSBoundParameters.ContainsKey('Port') -and (Test-Path $ConfigPath)) {
+$PortGiven = $PSBoundParameters.ContainsKey('Port')
+if (-not $Collector -and -not $PortGiven -and (Test-Path $ConfigPath)) {
     $match = Select-String -Path $ConfigPath -Pattern '^\s+address:\s*"?[^:"\s]*:(\d+)"?' | Select-Object -First 1
     if ($match) { $Port = [int]$match.Matches[0].Groups[1].Value }
 }
@@ -305,11 +385,20 @@ if (Get-ChildItem -LiteralPath $InstallDir -Force) {
     & icacls.exe (Join-Path $InstallDir '*') /reset /T /C /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "icacls /reset failed in $InstallDir" }
 }
-Copy-Item -Path $BinaryPath -Destination $ExePath -Force
+# Copied beside, then put in place: on a full disk the installed program stays.
+try {
+    Copy-Item -LiteralPath $BinaryPath -Destination "$ExePath.new" -Force
+    if ((Get-Item -LiteralPath "$ExePath.new").Length -ne (Get-Item -LiteralPath $BinaryPath).Length) {
+        throw "Copying the program to $InstallDir failed (disk full?): the installed program was not changed."
+    }
+    Move-Item -LiteralPath "$ExePath.new" -Destination $ExePath -Force
+} finally {
+    Remove-Item -LiteralPath "$ExePath.new" -Force -ErrorAction SilentlyContinue
+}
 Write-Host "Installed $ExePath"
 
-# 2. Data directory and configuration: created once and never overwritten, except the
-#    connection of a collector given again (new token).
+# 2. Data directory and configuration: created once and never overwritten, except what is given
+#    again (port and database of a server, connection of a collector).
 Write-Marker -Kind 'step' -Value 'config'
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 # Locked before anything is written to it (database password, collector token): owned by the
@@ -386,6 +475,7 @@ $extra
     Write-Host "Created $ConfigPath"
 } else {
     Write-Host "Keeping existing $ConfigPath"
+    if (-not $Collector) { Update-Config }
 }
 
 # 3. Validate the configuration before touching the service.
@@ -481,8 +571,11 @@ do {
         continue
     }
     if ((Invoke-Adekio -Arguments @('healthcheck', '--config', $ConfigPath) -Quiet) -eq 0) {
-        Write-Host "Adekio is running: http://$($env:COMPUTERNAME):$Port"
-        Write-Marker -Kind 'url' -Value "http://$($env:COMPUTERNAME):$Port"
+        $scheme = 'http'
+        if (Get-ConfigValue 'server.tls.cert_file') { $scheme = 'https' }
+        $url = "${scheme}://$($env:COMPUTERNAME):$Port"
+        Write-Host "Adekio is running: $url"
+        Write-Marker -Kind 'url' -Value $url
         $initial = Join-Path $DataDir 'initial-admin-password.txt'
         if (Test-Path $initial) {
             Write-Host "First sign-in: user admin, temporary password in $initial"

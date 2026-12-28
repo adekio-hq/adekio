@@ -131,7 +131,7 @@ gpg --verify checksums.txt.asc checksums.txt     # « Bonne signature de "Adekio
 
 ```powershell
 # Windows : comparer avec la ligne correspondante de checksums.txt
-Get-FileHash .\adekio_1.9.7_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\adekio_1.9.8_windows_amd64.zip -Algorithm SHA256
 ```
 
 Empreinte de la clé de publication : `E596 82D6 1B30 F0CD 36DE 5161 462F 80AF DC30 04EE`.
@@ -203,7 +203,7 @@ retirer le collecteur, changer le port, la base de données, la connexion du col
 
 ```powershell
 # Dossier de travail, par exemple C:\Install\adekio
-Expand-Archive .\adekio_1.9.7_windows_amd64.zip -DestinationPath C:\Install\adekio
+Expand-Archive .\adekio_1.9.8_windows_amd64.zip -DestinationPath C:\Install\adekio
 cd C:\Install\adekio
 Unblock-File -Path .\*          # fichiers téléchargés : sinon la stratégie RemoteSigned refuse le script
 .\install.ps1 -DatabaseUrl 'postgres://adekio:<mot-de-passe>@127.0.0.1:5432/adekio?sslmode=disable'
@@ -250,7 +250,7 @@ sudo -u postgres psql -c "CREATE DATABASE adekio OWNER adekio;"
 #### Étape 2 — Adekio
 
 ```sh
-mkdir -p ~/adekio && tar xzf adekio_1.9.7_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
+mkdir -p ~/adekio && tar xzf adekio_1.9.8_linux_amd64.tar.gz -C ~/adekio && cd ~/adekio
 sudo ./install.sh
 ```
 
@@ -284,7 +284,7 @@ https://github.com/adekio-hq/adekio) :
 `.env`
 
 ```ini
-ADEKIO_VERSION=1.9.7
+ADEKIO_VERSION=1.9.8
 POSTGRES_PASSWORD=<mot-de-passe>
 ```
 
@@ -500,8 +500,9 @@ cloud : nommer les sites comme sur le terrain fait gagner beaucoup de temps.
 - **Blocage après des échecs** : après plusieurs mots de passe faux, un compte est bloqué quelques minutes, sans que le
   message le dise (même réponse qu'un mot de passe faux) ; l'adresse de sa dernière connexion réussie n'est pas bloquée,
   pour qu'un tiers ne puisse pas empêcher son titulaire d'entrer. Les jetons d'API se créent depuis une session ouverte
-  (pas avec un autre jeton) ; une réinitialisation du mot de passe ou de la double authentification par un administrateur
-  révoque les jetons du compte.
+  (pas avec un autre jeton) ; de même, le profil, le mot de passe, la double authentification et les clés d'accès ne se
+  changent pas avec un jeton. Une réinitialisation du mot de passe ou de la double authentification par un administrateur
+  ferme les sessions du compte et révoque ses jetons.
 - **Jetons limités et comptes de service** : un jeton peut être limité à la *Lecture seule*, à des droits choisis (grille
   des rôles) et à une entité ; il n'a jamais plus de droits que son compte. Un **compte de service** (*Nouveau compte* >
   *Compte de service*) n'a ni mot de passe ni connexion : ses droits viennent de ses rôles et groupes, ses jetons se
@@ -598,8 +599,9 @@ leur logo et leurs graphies (« Hewlett Packard Enterprise », « HPE »…).
 
 ### 5.2 Import d'un fichier Excel (CSV)
 
-**Inventaire > Importer** : déposez un CSV (export Excel « CSV séparateur point-virgule », ancien outil, export
-Adekio). Les colonnes sont reconnues d'après leur nom (français ou anglais), la correspondance se corrige à la main,
+**Inventaire > Importer** : déposez un CSV (ancien outil, export Adekio, ou Excel : *Fichier > Enregistrer sous* >
+« CSV UTF-8 », qui garde tous les alphabets ; « Texte Unicode » et « CSV séparateur point-virgule » sont lus aussi).
+Les colonnes sont reconnues d'après leur nom (français ou anglais), la correspondance se corrige à la main,
 puis une **simulation** montre ce qui sera créé, mis à jour ou refusé (et pourquoi) avant l'import. Exemple :
 
 ```csv
@@ -1110,6 +1112,10 @@ maintenance sur chacune d'elles.
    **échéance d'un contrat**, **objectif de service menacé ou manqué** § 6.7, **nouvel élément découvert** § 5.6),
    canaux, rappel tant qu'une alerte reste
    ouverte.
+   - **Critiques seulement** : un avertissement qui devient critique compte comme une ouverture (après le délai de la
+     règle, s'il y en a un). Cocher *Aggravation* l'envoie tout de suite, sans attendre le délai. Un élément déjà
+     critique à cause d'un capteur secondaire et qui ne répond plus du tout compte aussi comme une aggravation : nouveau
+     message, acquittement levé.
    - **Délai d'envoi** : l'ouverture n'est annoncée qu'après N minutes, et pas du tout si l'alerte est résolue
      entre-temps (micro-coupures filtrées). Acquittée entre-temps, elle attend : elle part si l'acquittement est retiré
      ou arrive à échéance. Rien ne part pendant une maintenance ; les rappels comptent à partir de l'envoi.
@@ -1119,13 +1125,16 @@ maintenance sur chacune d'elles.
      n'est prévenu que si personne n'a acquitté l'alerte en 30 minutes.
    - **Seulement certains jours et heures** : par exemple une règle « Astreinte » du lundi au dimanche de 18:00 à 08:00
      (fin avant début = la nuit), et une règle « Équipe » du lundi au vendredi de 08:00 à 18:00.
-   - **Jours fériés** : avec un calendrier (onglet *Jours fériés*), un jour férié compte comme un **dimanche** : la
-     règle « Équipe » se tait le 11 novembre, la règle « Astreinte » qui couvre le dimanche prend le relais toute la
-     journée.
-4. **Jours fériés** > *Nouveau calendrier* : jours fériés calculés chaque année (France métropolitaine, Alsace-Moselle,
-   Guadeloupe, Martinique, Guyane, La Réunion, Mayotte : Pâques, Ascension et Pentecôte comprises, abolition de
-   l'esclavage pour l'outre-mer) et/ou jours ajoutés à la main (pont, fermeture). La liste montre les douze prochains
-   mois. Un calendrier sert à toute la plateforme ; il ne se supprime pas tant qu'une règle l'utilise.
+   - **Jours fériés** : avec un calendrier (onglet *Jours fériés*), un jour férié compte comme le **jour de repos** du
+     pays, le dimanche le plus souvent (vendredi en Algérie, samedi en Israël) : la règle « Équipe » se tait le
+     11 novembre, la règle « Astreinte » qui couvre le dimanche prend le relais toute la journée.
+4. **Jours fériés** > *Nouveau calendrier* : choisissez un **pays** (246 pays et territoires, recherche par nom de pays ou
+   de région), puis sa **région** si elle a ses propres jours fériés (Alsace-Moselle, Bayern, Genève… : noms dans la
+   langue du pays), et/ou ajoutez des jours à la main (pont, fermeture, fête locale). Les dates sont dans le programme, sans
+   connexion à Internet, jusqu'en 2040 (la liste prévient quand un pays s'arrête plus tôt) ; celles de la France et de
+   ses départements d'outre-mer sont calculées chaque année. Les fêtes fixées par la lune (Aïd, Vesak…) sont
+   **estimées** : vérifiez la date annoncée par le pays. La liste montre les douze prochains mois. Un calendrier sert à
+   toute la plateforme ; il ne se supprime pas tant qu'une règle l'utilise.
 
 Une panne de site (des centaines d'alertes) donne 2 ou 3 messages récapitulatifs par destinataire, pas des centaines.
 **Historique** garde les envois 90 jours. Les messages à envoyer sont gardés en base : un redémarrage du serveur ou
@@ -1144,7 +1153,9 @@ chaque jour, dans un fuseau horaire ; les changements d'heure sont suivis. *Remp
 une période (le dernier ajouté l'emporte). Le planning montre qui est d'astreinte et les prochaines relèves, et
 s'exporte en **iCal** (agenda Outlook ou téléphone). Dans un canal e-mail, *Personne d'astreinte* = ce planning : chaque
 message part aussi vers la personne d'astreinte au moment de l'envoi (*Tester* le vérifie). Pour une escalade, une
-seconde règle avec un délai vers un autre canal (responsable).
+seconde règle avec un délai vers un autre canal (responsable). Un planning utilisé par un canal garde au moins un membre
+actif : supprimer ou désactiver le compte du dernier est refusé. Si la personne d'astreinte est injoignable (compte
+désactivé par l'annuaire, sans adresse ni mobile), l'envoi apparaît en échec dans *Historique*.
 
 ### 6.7 Rapports de disponibilité
 
@@ -1159,7 +1170,7 @@ taux : un élément en panne à l'arrêt n'est plus compté en panne toute la nu
 
 **Heures ouvrées** : *Heures comptées* > *Heures ouvrées* : jours, de, à (une fin avant le début
 couvre la nuit), fuseau, et un **calendrier de jours fériés** (Paramètres > Notifications > Jours fériés, § 6.6) dont les
-jours comptent comme des dimanches. Seul le temps passé dans ces plages compte : une panne la nuit ou le week-end
+jours comptent comme des jours de repos. Seul le temps passé dans ces plages compte : une panne la nuit ou le week-end
 n'entame pas la disponibilité, et une panne commencée la veille ne compte qu'à partir de l'ouverture. Le réglage reste
 dans l'adresse de la page (à mettre en favori), passe dans le **PDF** et se règle aussi par envoi planifié.
 
@@ -1873,7 +1884,7 @@ journal d'audit et signalé par e-mail aux administrateurs d'Adekio qui ont une 
 |---|---|
 | Page inaccessible depuis un autre poste | pare-feu de la VM (profil réseau Windows « Public », `ufw`, `firewalld`) ; `adekio healthcheck` sur le serveur |
 | Le service ne démarre pas | journaux : Windows `C:\ProgramData\Adekio\logs\adekio.log`, Linux `journalctl -u adekio -n 100` ; tester la base : `adekio check --db --config <config.yaml>` |
-| Mot de passe `admin` perdu ou compte verrouillé | `adekio user reset-password --config <config.yaml> admin` (les options **avant** le nom du compte ; noté dans le journal d'audit, administrateurs avertis par e-mail) ; `adekio user unlock --config <config.yaml> admin` |
+| Mot de passe `admin` perdu ou compte verrouillé | `adekio user reset-password admin --config <config.yaml>` (jusqu'à la 1.9.7, l'option doit précéder le nom du compte ; noté dans le journal d'audit, administrateurs avertis par e-mail) ; `adekio user unlock admin --config <config.yaml>` |
 | « Quota de licence atteint » en activant une supervision | Paramètres > Licence (quota, installation d'une licence) |
 | Découverte : aucune réponse | *Tester une adresse* ; ACL SNMP de l'équipement ; communauté ou compte SNMP v3 ; UDP 161 filtré ? |
 | Globe lent ou absent | normal sans carte graphique (mode éco) ; Paramètres > Apparence > *Page d'accueil* |
@@ -1892,7 +1903,8 @@ l'interface est inscrit au journal d'audit.
 Relancez l'installation et choisissez **Désinstaller** (Windows : aussi *Paramètres > Applications > Adekio >
 Désinstaller*) : services, programme, règle de pare-feu et entrée des applications sont retirés ; la configuration et
 les données sont gardées, sauf si vous cochez leur suppression. Pour ne retirer que le collecteur ou le serveur :
-**Modifier**. Sans questions :
+**Modifier**. En réinstallant sur une configuration gardée, celle-ci est réutilisée ; un port ou un mot de passe de base
+donnés de nouveau y sont écrits. Sans questions :
 
 ```powershell
 .\install.ps1 -Uninstall            # garde la configuration et les données ; -Purge les supprime aussi
